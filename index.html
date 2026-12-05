@@ -75,7 +75,11 @@
     th, td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
     th { background: #222632; color: #B2B5BE; font-weight: 600; font-size: 12px; position: sticky; top: 0; z-index: 2; }
     th:first-child, td:first-child, th:last-child, td:last-child { text-align: left; }
-    .sym-code { font-weight: 700; color: #fff; margin-right: 6px; }
+    .tv-link {
+      color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .tv-link:hover .sym-code, .tv-link:hover .bench-title { color: #64B5F6; text-decoration: underline; }
+    .sym-code { font-weight: 700; color: #fff; margin-right: 4px; transition: color 0.15s; }
     .sym-name { color: var(--muted); font-size: 12px; }
     .cell-pill {
       display: inline-block; padding: 3px 8px; border-radius: 5px;
@@ -110,7 +114,7 @@
 
     <div class="controls">
       <div class="ctrl-group">
-        <input type="text" id="searchInput" placeholder="🔍 搜尋代號或名稱 (如 0700)" />
+        <input type="text" id="searchInput" placeholder="🔍 搜尋代號或名稱 (如 1816)" />
       </div>
       <div class="ctrl-group">
         <label for="sortMode">排序：</label>
@@ -146,7 +150,7 @@
     <div class="grid">
       <div class="card">
         <div class="card-header">
-          <span>港股通熱力矩陣</span>
+          <span>港股通熱力矩陣（點擊代號開 TradingView 圖表）</span>
           <span id="countLabel" style="font-size:12px;color:var(--muted);">0 檔</span>
         </div>
         <div class="table-wrap">
@@ -186,7 +190,7 @@
       stocks: [
         { sym: "0700", name: "騰訊控股", price: 418.2, chg: 1.45, op: 0.9, rv: 1.32, cp: 74, tok: true, roc: 6.8 },
         { sym: "1810", name: "小米集團", price: 28.45, chg: 4.21, op: 2.89, rv: 2.65, cp: 88, tok: true, roc: 18.2 },
-        { sym: "9992", name: "泡泡瑪特", price: 89.2, chg: 6.44, op: 3.96, rv: 2.95, cp: 92, tok: true, roc: 24.5 }
+        { sym: "1816", name: "中廣核電力", price: 3.12, chg: 2.63, op: 1.95, rv: 1.88, cp: 82, tok: true, roc: 9.4 }
       ]
     };
 
@@ -198,6 +202,13 @@
       filter: "all",
       search: "",
       limit: 50
+    };
+
+    // 轉換港股代號為 TradingView 圖表連結 (自動去除前導零，例如 0700 -> HKEX:700)
+    const tvUrl = (sym) => {
+      if (sym === "HSI") return "https://www.tradingview.com/chart/?symbol=HSI:HSI";
+      const num = parseInt(sym, 10);
+      return `https://www.tradingview.com/chart/?symbol=HKEX:${isNaN(num) ? sym : num}`;
     };
 
     const fmtPct = (v, d = 2) => (v > 0 ? "+" : "") + v.toFixed(d) + "%";
@@ -273,7 +284,11 @@
 
       const benchRowHtml = `
         <tr class="bench-row">
-          <td style="color:var(--gold)">基準: 恒指 (HSI)</td>
+          <td style="color:var(--gold)">
+            <a class="tv-link" href="${tvUrl("HSI")}" target="_blank" rel="noopener noreferrer" title="在 TradingView 開啟恒生指數">
+              <span class="bench-title">基準: 恒指 (HSI) ↗</span>
+            </a>
+          </td>
           <td style="color:var(--gold)">${Math.round(bench.price)}</td>
           <td><span class="cell-pill" style="background:${chgBg(bench.chg)}">${fmtPct(bench.chg)}</span></td>
           <td style="color:var(--muted)">-</td>
@@ -287,7 +302,12 @@
 
       document.getElementById("tableBody").innerHTML = benchRowHtml + visible.map(r => `
         <tr>
-          <td><span class="sym-code">${r.sym}</span><span class="sym-name">${r.name}</span></td>
+          <td>
+            <a class="tv-link" href="${tvUrl(r.sym)}" target="_blank" rel="noopener noreferrer" title="在 TradingView 開啟 ${r.sym} ${r.name}">
+              <span class="sym-code">${r.sym}</span>
+              <span class="sym-name">${r.name}</span>
+            </a>
+          </td>
           <td>${r.price.toFixed(2)}</td>
           <td><span class="cell-pill" style="background:${chgBg(r.chg)}">${fmtPct(r.chg)}</span></td>
           <td><span class="cell-pill" style="background:${chgBg(r.op)}">${fmtPct(r.op)}</span></td>
@@ -304,7 +324,9 @@
         ? topAlerts.map(a => `
             <div class="alert-item">
               <div class="top">
-                <span>${a.sym} ${a.name}</span>
+                <a class="tv-link" href="${tvUrl(a.sym)}" target="_blank" rel="noopener noreferrer">
+                  <span class="sym-code">${a.sym} ${a.name} ↗</span>
+                </a>
                 <span>${a.price.toFixed(2)}</span>
               </div>
               <div style="margin-bottom:4px;"><span class="status-pill" style="background:${a.st.bg}">${a.st.txt}</span></div>
