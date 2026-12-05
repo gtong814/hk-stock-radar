@@ -103,12 +103,13 @@
               <h1 class="text-base sm:text-lg font-bold text-white tracking-tight">港股爆升股熱力雷達 Pro</h1>
               <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#2962FF]/20 text-[#5B9CF6] border border-[#2962FF]/30">RVAT v6</span>
               <span id="session-badge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#2A2E39] text-[#B2B5BE]">休市</span>
+              <span id="data-source-badge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#FFCA28]/15 text-[#FFD54F] border border-[#FFCA28]/30">🟡 載入數據中...</span>
             </div>
-            <div class="flex items-center gap-2 text-xs text-[#787B86] mt-0.5">
+            <div class="flex items-center gap-2 text-xs text-[#787B86] mt-0.5 flex-wrap">
               <span>HKT</span>
               <span id="hkt-clock" class="font-mono text-[#D1D4DC] tabular-nums">--:--:--</span>
               <span class="hidden sm:inline">·</span>
-              <span class="hidden sm:inline">HKEX 同時段相對成交量與資金動能監控</span>
+              <span id="data-updated-at" class="text-[#B2B5BE]">數據更新：讀取中...</span>
             </div>
           </div>
         </div>
@@ -116,6 +117,11 @@
 
       <!-- Scenario Presets & Live Simulation Controls -->
       <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-refresh-data" onclick="fetchRealMarketData(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#2962FF] hover:bg-[#1E53E5] text-white transition cursor-pointer shadow-sm shadow-[#2962FF]/25">
+          <span id="refresh-icon">🔄</span>
+          <span id="refresh-label">重新讀取真實報價</span>
+        </button>
+
         <div class="inline-flex items-center bg-[#131722] border border-[#2A2E39] rounded-lg p-0.5">
           <button onclick="applyScenario('normal')" id="sc-normal" class="px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer bg-[#2962FF] text-white">正常偏強</button>
           <button onclick="applyScenario('weak')" id="sc-weak" class="px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer text-[#787B86] hover:text-white">大盤急跌 HSI -1.3%</button>
@@ -124,7 +130,7 @@
 
         <button id="btn-live" onclick="toggleLiveSimulation()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#131722] hover:bg-[#252A38] text-[#D1D4DC] border border-[#2A2E39] transition cursor-pointer">
           <span id="live-dot" class="w-2 h-2 rounded-full bg-[#787B86]"></span>
-          <span id="live-label">啟動盤中模擬 (2.5s)</span>
+          <span id="live-label">模擬盤中跳動 (關)</span>
         </button>
       </div>
     </div>
@@ -499,27 +505,13 @@
       alertTab: 'all',
       toastEnabled: true,
       scenario: 'normal',
+      dataSource: 'mock',
+      updatedAt: '',
       nextId: 11
     };
 
     let liveTimer = null;
-    let alertLogs = [];
-    let lastSignalMap = {};
-    let tickDirectionMap = {};
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.stocks) && parsed.benchmark) {
-          state = { ...state, ...parsed };
-        }
-      } catch (e) {
-        console.warn('LocalStorage load skipped:', e);
-      }
-    }
-
+// ... existing code ... -->
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -537,730 +529,129 @@
     }
 
     // =========================================================================
-    // 2. Pine Script v6 Exact Calculations & Color Rules
+    // 1.5 Fetch Real HKEX Market Data from ./data.json (GitHub Actions + yfinance)
     // =========================================================================
-    function getBenchMetrics() {
-      const b = state.benchmark;
-      const chg = b.prev_close > 0 ? ((b.close - b.prev_close) / b.prev_close) * 100 : 0;
-      const rs = b.roc[state.rsPeriod] ?? 0;
-      return { close: b.close, chg, rs };
-    }
-
-    function computeStockMetrics(s, bench) {
-      const chg = s.prev_close > 0 ? ((s.close - s.prev_close) / s.prev_close) * 100 : 0;
-      const op_chg = s.open > 0 ? ((s.close - s.open) / s.open) * 100 : 0;
-      const alpha = chg - bench.chg;
-      const stockRoc = s.roc[state.rsPeriod] ?? s.roc[20] ?? 0;
-      const rs_diff = stockRoc - bench.rs;
-      const range = s.high - s.low;
-      const cpos = range > 0 ? Math.min(100, Math.max(0, ((s.close - s.low) / range) * 100)) : 50;
-
-      // Exact Pine Script v6 signal classification priority
-      const isBreakout  = chg > 2.0 && op_chg > 1.5 && s.rvat >= state.rvatThresh && cpos >= 70 && s.tok && rs_diff > 0;
-      const isDefensive = bench.chg < -0.5 && chg > 0.5 && op_chg > 0.5 && rs_diff > 0 && cpos >= 60;
-      const isDist      = chg > 2.0 && op_chg < 0;
-      const isAccum     = s.rvat >= state.rvatThresh && Math.abs(chg) <= 2.5 && cpos >= 60 && s.tok && rs_diff > 0;
-      const isTrend     = s.tok && rs_diff > 5.0 && chg > 0;
-
-      let status = { code: '0', txt: '盤整/觀望', bg: 'rgba(55, 71, 79, 0.65)', dot: '#78909C' };
-      if (isBreakout)       status = { code: '1', txt: '🔥 RVAT領頭真突破', bg: 'rgba(0, 200, 83, 0.92)', dot: '#00C853' };
-      else if (isDefensive) status = { code: '2', txt: '🛡️ 逆市抗跌強勢',   bg: 'rgba(170, 0, 255, 0.85)', dot: '#AA00FF' };
-      else if (isDist)      status = { code: '3', txt: '⚠️ 高開派發',       bg: 'rgba(213, 0, 0, 0.85)', dot: '#D50000' };
-      else if (isAccum)     status = { code: '4', txt: '👀 同時段異動吸籌', bg: 'rgba(41, 98, 255, 0.88)', dot: '#2962FF' };
-      else if (isTrend)     status = { code: '5', txt: '📈 RS多頭延續',     bg: 'rgba(0, 105, 92, 0.78)', dot: '#00897B' };
-
-      return { ...s, chg, op_chg, alpha, rs_diff, cpos, status };
-    }
-
-    function getChgBg(v) {
-      if (v >= 5.0)  return 'rgba(0, 230, 118, 0.85)';
-      if (v >= 2.0)  return 'rgba(38, 166, 154, 0.70)';
-      if (v > 0.0)   return 'rgba(38, 166, 154, 0.40)';
-      if (v <= -5.0) return 'rgba(255, 23, 68, 0.85)';
-      if (v <= -2.0) return 'rgba(239, 83, 80, 0.70)';
-      if (v < 0.0)   return 'rgba(239, 83, 80, 0.40)';
-      return 'rgba(55, 71, 79, 0.45)';
-    }
-
-    function getRsBg(v, hi, mid) {
-      if (v >= hi)   return 'rgba(0, 230, 118, 0.85)';
-      if (v >= mid)  return 'rgba(38, 166, 154, 0.65)';
-      if (v > 0.0)   return 'rgba(38, 166, 154, 0.35)';
-      if (v <= -hi)  return 'rgba(255, 23, 68, 0.80)';
-      if (v <= -mid) return 'rgba(239, 83, 80, 0.45)';
-      return 'rgba(55, 71, 79, 0.50)';
-    }
-
-    function getRvatBg(rv) {
-      if (rv >= 2.5)              return 'rgba(255, 145, 0, 0.90)';
-      if (rv >= state.rvatThresh) return 'rgba(255, 202, 40, 0.76)';
-      return 'rgba(55, 71, 79, 0.50)';
-    }
-
-    function fmtSign(val, dec = 2) {
-      const n = Number(val);
-      return `${n > 0 ? '+' : ''}${n.toFixed(dec)}`;
-    }
-
-    // =========================================================================
-    // 3. HKT Live Market Clock & Session Status
-    // =========================================================================
-    function updateHktClock() {
-      const now = new Date();
-      const hktStr = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Hong_Kong', hour12: false });
-      document.getElementById('hkt-clock').textContent = hktStr;
-
-      const hktDate = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Hong_Kong' }));
-      const day = hktDate.getDay();
-      const mins = hktDate.getHours() * 60 + hktDate.getMinutes();
-      const badge = document.getElementById('session-badge');
-
-      if (day === 0 || day === 6) {
-        badge.textContent = '休市 (週末)';
-        badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#2A2E39] text-[#B2B5BE]';
-      } else if (mins >= 570 && mins < 720) {
-        badge.textContent = '早市交易中';
-        badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#00C853]/20 text-[#00E676] border border-[#00C853]/30';
-      } else if (mins >= 780 && mins < 960) {
-        badge.textContent = '午市交易中';
-        badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#00C853]/20 text-[#00E676] border border-[#00C853]/30';
-      } else if (mins >= 720 && mins < 780) {
-        badge.textContent = '午間休市';
-        badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#FFCA28]/20 text-[#FFD54F]';
+    function updateDataSourceBadge() {
+      const badge = document.getElementById('data-source-badge');
+      const updatedEl = document.getElementById('data-updated-at');
+      if (state.dataSource === 'real') {
+        badge.textContent = '🟢 真實數據 (data.json)';
+        badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#00C853]/20 text-[#00E676] border border-[#00C853]/35';
+        updatedEl.textContent = `最後更新：${state.updatedAt || '剛剛'}`;
       } else {
-        badge.textContent = '已休市';
-        badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#2A2E39] text-[#B2B5BE]';
+        badge.textContent = '🟡 示範數據 (未找到 data.json)';
+        badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#FFCA28]/15 text-[#FFD54F] border border-[#FFCA28]/30';
+        updatedEl.textContent = '目前使用內置模擬數據（部署至 GitHub Pages 並執行 Actions 後將自動切換）';
       }
     }
 
-    // =========================================================================
-    // 4. Core Render Pipeline (KPI, Table, Quadrant Chart, Alerts)
-    // =========================================================================
-    function renderAll(checkAlerts = false) {
-      const bench = getBenchMetrics();
-      const enriched = state.stocks.map((s, idx) => ({ ...computeStockMetrics(s, bench), originalIdx: idx }));
+    async function fetchRealMarketData(isManual = false) {
+      const btn = document.getElementById('btn-refresh-data');
+      const label = document.getElementById('refresh-label');
+      if (btn) btn.disabled = true;
+      if (label) label.textContent = '讀取中...';
 
-      // Update KPI counters & log signal transitions
-      let c1 = 0, c2 = 0, c3 = 0, c4 = 0;
-      enriched.forEach(item => {
-        if (item.status.code === '1') c1++;
-        if (item.status.code === '2') c2++;
-        if (item.status.code === '3') c3++;
-        if (item.status.code === '4') c4++;
+      try {
+        const res = await fetch(`./data.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
 
-        if (checkAlerts && ['1', '2', '3', '4'].includes(item.status.code)) {
-          if (lastSignalMap[item.id] !== item.status.code) {
-            pushAlert(item);
-          }
+        if (!payload || !Array.isArray(payload.stocks) || payload.stocks.length === 0) {
+          throw new Error('data.json 格式無效或無標的資料');
         }
-        lastSignalMap[item.id] = item.status.code;
-      });
 
-      document.getElementById('cnt-breakout').textContent = c1;
-      document.getElementById('cnt-defensive').textContent = c2;
-      document.getElementById('cnt-accum').textContent = c4;
-      document.getElementById('cnt-dist').textContent = c3;
+        // Stop live simulation if running so real prices are not overwritten
+        if (liveTimer) toggleLiveSimulation();
 
-      // Update HSI KPI Card
-      const isWeak = bench.chg < -0.5;
-      document.getElementById('kpi-hsi-price').textContent = Math.round(bench.close).toLocaleString();
-      const hsiChgEl = document.getElementById('kpi-hsi-chg');
-      hsiChgEl.textContent = `${fmtSign(bench.chg, 2)}%`;
-      hsiChgEl.className = `text-sm font-semibold tabular-nums ${bench.chg >= 0 ? 'text-[#00E676]' : 'text-[#FF5252]'}`;
-      document.getElementById('kpi-hsi-rs-label').textContent = `${state.rsPeriod}D ROC 基準`;
-      const hsiRsEl = document.getElementById('kpi-hsi-rs');
-      hsiRsEl.textContent = `${fmtSign(bench.rs, 1)}%`;
-      hsiRsEl.className = `text-sm font-semibold tabular-nums ${bench.rs >= 0 ? 'text-[#26A69A]' : 'text-[#EF5350]'}`;
-      const regimeEl = document.getElementById('kpi-hsi-regime');
-      regimeEl.textContent = isWeak ? '📉 大盤偏弱(尋求抗跌股)' : '📊 大盤正常/偏強';
-      regimeEl.className = `text-xs font-semibold px-2.5 py-1 rounded-lg ${isWeak ? 'bg-[#FF1744]/20 text-[#FF8A80] border border-[#FF1744]/30' : 'bg-[#263238] text-[#FFD54F]'}`;
+        // Map benchmark (HSI)
+        if (payload.bench) {
+          const bPrice = Number(payload.bench.price) || 20000;
+          const bChg = Number(payload.bench.chg) || 0;
+          const bRoc = Number(payload.bench.roc) || 0;
+          const bPrev = bChg !== -100 ? bPrice / (1 + bChg / 100) : bPrice;
+          state.benchmark = {
+            prev_close: bPrev,
+            close: bPrice,
+            roc: {
+              10: Number((bRoc * 0.55).toFixed(2)),
+              20: bRoc,
+              60: Number((bRoc * 1.6).toFixed(2))
+            }
+          };
+        }
 
-      // Update RS column header & filter chips
-      document.getElementById('th-rs-label').textContent = `RS(${state.rsPeriod}D) ↕`;
-      renderFilterChips();
+        // Map stocks from exact data.json schema
+        state.stocks = payload.stocks.map((item, idx) => {
+          const close = Number(item.price) || 0;
+          const chg = Number(item.chg) || 0;
+          const op = Number(item.op) || 0;
+          const rv = Number(item.rv) || 1.0;
+          const cp = Math.min(100, Math.max(0, Number(item.cp ?? 50)));
+          const roc20 = Number(item.roc) || 0;
 
-      // Filter by signal chip & search text
-      const q = document.getElementById('search-input').value.trim().toLowerCase();
-      let list = enriched.filter(item => {
-        const matchSignal = state.activeFilter === 'all' || item.status.code === state.activeFilter;
-        const matchQuery = !q || item.code.toLowerCase().includes(q) || item.name.toLowerCase().includes(q);
-        return matchSignal && matchQuery;
-      });
+          const prev_close = chg !== -100 ? close / (1 + chg / 100) : close;
+          const open = op !== -100 ? close / (1 + op / 100) : close;
+          const syntheticRange = Math.max(0.02, close * 0.02);
+          const low = Math.max(0.01, close - (cp / 100) * syntheticRange);
+          const high = low + syntheticRange;
 
-      // Sort
-      list.sort((a, b) => {
-        if (state.sortMode === 'alpha') return b.alpha - a.alpha;
-        if (state.sortMode === 'rvat')  return b.rvat - a.rvat;
-        if (state.sortMode === 'rs')    return b.rs_diff - a.rs_diff;
-        if (state.sortMode === 'chg')   return b.chg - a.chg;
-        return a.originalIdx - b.originalIdx;
-      });
-
-      document.getElementById('table-count').textContent = `(${list.length} / ${state.stocks.length} 檔)`;
-
-      // Render Table Rows
-      const tbody = document.getElementById('heatmap-tbody');
-      if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-[#787B86]">沒有符合條件的標的，請調整篩選器或搜尋關鍵字。</td></tr>`;
-      } else {
-        tbody.innerHTML = list.map(item => {
-          const tickClass = tickDirectionMap[item.id] === 'up' ? 'tick-up' : tickDirectionMap[item.id] === 'down' ? 'tick-down' : '';
-          const rvatTextClass = (item.rvat >= state.rvatThresh && item.rvat < 2.5) ? 'text-[#131722] font-bold' : 'text-white font-semibold';
-          const cposBg = item.cpos >= 75 ? 'bg-[#26A69A]/45' : 'bg-[#37474F]/45';
-          const cposBar = item.cpos >= 75 ? 'bg-[#00E676]' : item.cpos >= 50 ? 'bg-[#26A69A]' : 'bg-[#EF5350]';
-
-          return `
-            <tr onclick="openStockModal(${item.id})" class="hover:bg-[#252A38] transition cursor-pointer group ${tickClass}">
-              <td class="py-2.5 px-3.5">
-                <div class="flex items-center gap-2">
-                  <span class="font-bold text-white group-hover:text-[#5B9CF6] transition">${item.code}</span>
-                  <span class="text-[#B2B5BE] text-[11px] truncate max-w-[115px]">${item.name}</span>
-                  ${item.tok ? '<span title="MA20 > MA50 多頭排列" class="w-1.5 h-1.5 rounded-full bg-[#00E676] shrink-0"></span>' : ''}
-                </div>
-              </td>
-              <td class="py-2.5 px-2.5 text-right font-semibold text-white">${item.close.toFixed(2)}</td>
-              <td class="py-2 px-1.5 text-right">
-                <span class="inline-block w-full px-2 py-1 rounded text-white font-semibold" style="background:${getChgBg(item.chg)}">${fmtSign(item.chg, 2)}%</span>
-              </td>
-              <td class="py-2 px-1.5 text-right">
-                <span class="inline-block w-full px-2 py-1 rounded text-white font-semibold" style="background:${getChgBg(item.op_chg)}">${fmtSign(item.op_chg, 2)}%</span>
-              </td>
-              <td class="py-2 px-1.5 text-right">
-                <span class="inline-block w-full px-2 py-1 rounded text-white font-semibold" style="background:${getRsBg(item.alpha, 3.0, 1.0)}">${fmtSign(item.alpha, 2)}%</span>
-              </td>
-              <td class="py-2 px-1.5 text-right">
-                <span class="inline-block w-full px-2 py-1 rounded text-white font-semibold" style="background:${getRsBg(item.rs_diff, 10.0, 3.0)}">${fmtSign(item.rs_diff, 1)}%</span>
-              </td>
-              <td class="py-2 px-1.5 text-right">
-                <span class="inline-block w-full px-2 py-1 rounded ${rvatTextClass}" style="background:${getRvatBg(item.rvat)}">${item.rvat.toFixed(2)}x</span>
-              </td>
-              <td class="py-2 px-2.5">
-                <div class="flex flex-col items-center gap-1">
-                  <span class="text-[11px] font-semibold text-white px-2 py-0.5 rounded ${cposBg}">${Math.round(item.cpos)}%</span>
-                  <div class="w-14 h-1.5 bg-[#131722] rounded-full overflow-hidden">
-                    <div class="h-full ${cposBar} rounded-full" style="width:${Math.round(item.cpos)}%"></div>
-                  </div>
-                </div>
-              </td>
-              <td class="py-2 px-3 text-center">
-                <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[11px] font-semibold text-white whitespace-nowrap" style="background:${item.status.bg}">${item.status.txt}</span>
-              </td>
-            </tr>
-          `;
-        }).join('');
-      }
-
-      // Clear tick flash state after render
-      tickDirectionMap = {};
-
-      // Render Sticky Benchmark Row
-      document.getElementById('heatmap-tfoot').innerHTML = `
-        <tr>
-          <td class="py-3 px-3.5 font-bold text-[#FFD54F]">基準: 恒指 (HSI)</td>
-          <td class="py-3 px-2.5 text-right font-bold text-[#FFD54F]">${Math.round(bench.close).toLocaleString()}</td>
-          <td class="py-2 px-1.5 text-right">
-            <span class="inline-block w-full px-2 py-1 rounded text-white font-semibold" style="background:${getChgBg(bench.chg)}">${fmtSign(bench.chg, 2)}%</span>
-          </td>
-          <td class="py-3 px-2.5 text-right text-[#787B86]">-</td>
-          <td class="py-3 px-2.5 text-right text-[#787B86]">0.00%</td>
-          <td class="py-2 px-1.5 text-right">
-            <span class="inline-block w-full px-2 py-1 rounded text-white font-semibold" style="background:${getRsBg(bench.rs, 5.0, 1.0)}">${fmtSign(bench.rs, 1)}%</span>
-          </td>
-          <td class="py-3 px-2.5 text-right text-[#787B86]">-</td>
-          <td class="py-3 px-2.5 text-center text-[#787B86]">-</td>
-          <td class="py-2 px-3 text-center">
-            <span class="inline-block px-2.5 py-1 rounded-md text-[11px] font-semibold text-[#FFD54F] bg-[#263238]">${isWeak ? '📉 大盤偏弱(尋求抗跌股)' : '📊 大盤正常/偏強'}</span>
-          </td>
-        </tr>
-      `;
-
-      // Render Quadrant Scatter Plot
-      renderQuadrantChart(enriched);
-    }
-
-    function renderFilterChips() {
-      const chips = [
-        { k: 'all', l: '全部' },
-        { k: '1',   l: '🔥 真突破' },
-        { k: '2',   l: '🛡️ 逆市抗跌' },
-        { k: '4',   l: '👀 異動吸籌' },
-        { k: '3',   l: '⚠️ 高開派發' },
-        { k: '5',   l: '📈 多頭延續' }
-      ];
-      document.getElementById('filter-chips').innerHTML = chips.map(c => `
-        <button onclick="setSignalFilter('${c.k}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-          state.activeFilter === c.k
-            ? 'bg-[#2962FF] text-white shadow-sm shadow-[#2962FF]/30'
-            : 'bg-[#131722] text-[#787B86] hover:text-white border border-[#2A2E39]'
-        }">${c.l}</button>
-      `).join('');
-    }
-
-    // =========================================================================
-    // 5. Interactive SVG Quadrant Chart (RVAT x Intraday Alpha)
-    // =========================================================================
-    function renderQuadrantChart(items) {
-      const svg = document.getElementById('quadrant-svg');
-      const W = 760, H = 320;
-      const pad = { top: 24, right: 28, bottom: 38, left: 54 };
-      const plotW = W - pad.left - pad.right;
-      const plotH = H - pad.top - pad.bottom;
-
-      const alphas = items.map(i => i.alpha);
-      const rvats = items.map(i => i.rvat);
-      const maxAbsAlpha = Math.max(4, ...alphas.map(a => Math.abs(a))) * 1.18;
-      const xMin = -maxAbsAlpha, xMax = maxAbsAlpha;
-      const yMin = 0, yMax = Math.max(3.5, state.rvatThresh + 1.2, ...rvats) * 1.1;
-
-      const mapX = v => pad.left + ((v - xMin) / (xMax - xMin)) * plotW;
-      const mapY = v => pad.top + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
-
-      const zeroX = mapX(0);
-      const threshY = mapY(state.rvatThresh);
-
-      let html = `
-        <!-- Highlight Top-Right Quadrant (Alpha > 0 & RVAT >= Thresh) -->
-        <rect x="${zeroX}" y="${pad.top}" width="${pad.left + plotW - zeroX}" height="${Math.max(0, threshY - pad.top)}" fill="rgba(0, 200, 83, 0.07)" />
-        <!-- Outer Frame -->
-        <rect x="${pad.left}" y="${pad.top}" width="${plotW}" height="${plotH}" fill="none" stroke="#2A2E39" stroke-width="1" />
-        <!-- Quadrant Guide Lines -->
-        <line x1="${zeroX}" y1="${pad.top}" x2="${zeroX}" y2="${pad.top + plotH}" stroke="#434651" stroke-width="1.2" stroke-dasharray="4 4" />
-        <line x1="${pad.left}" y1="${threshY}" x2="${pad.left + plotW}" y2="${threshY}" stroke="#FFCA28" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.75" />
-        <!-- Quadrant Labels -->
-        <text x="${pad.left + plotW - 8}" y="${pad.top + 16}" text-anchor="end" fill="#00E676" font-size="11" font-weight="600" opacity="0.85">強勢爆量領漲區 (α &gt; 0, RVAT ≥ ${state.rvatThresh.toFixed(1)}x)</text>
-        <text x="${pad.left + 8}" y="${pad.top + 16}" text-anchor="start" fill="#FF8A80" font-size="11" opacity="0.65">弱勢放量區</text>
-        <text x="${pad.left + plotW - 8}" y="${pad.top + plotH - 8}" text-anchor="end" fill="#787B86" font-size="10">縮量跑贏大盤</text>
-        <!-- Axis Labels -->
-        <text x="${pad.left + plotW / 2}" y="${H - 8}" text-anchor="middle" fill="#787B86" font-size="11">日內 Alpha (跑贏恒指 %)</text>
-        <text x="16" y="${pad.top + plotH / 2}" text-anchor="middle" fill="#787B86" font-size="11" transform="rotate(-90 16 ${pad.top + plotH / 2})">RVAT 同時段量比 (x)</text>
-        <!-- Tick Labels -->
-        <text x="${zeroX}" y="${pad.top + plotH + 15}" text-anchor="middle" fill="#B2B5BE" font-size="10">0%</text>
-        <text x="${pad.left}" y="${pad.top + plotH + 15}" text-anchor="start" fill="#787B86" font-size="10">${xMin.toFixed(1)}%</text>
-        <text x="${pad.left + plotW}" y="${pad.top + plotH + 15}" text-anchor="end" fill="#787B86" font-size="10">+${xMax.toFixed(1)}%</text>
-        <text x="${pad.left - 8}" y="${threshY + 3}" text-anchor="end" fill="#FFD54F" font-size="10" font-weight="600">${state.rvatThresh.toFixed(1)}x</text>
-        <text x="${pad.left - 8}" y="${pad.top + 8}" text-anchor="end" fill="#787B86" font-size="10">${yMax.toFixed(1)}x</text>
-        <text x="${pad.left - 8}" y="${pad.top + plotH}" text-anchor="end" fill="#787B86" font-size="10">0x</text>
-      `;
-
-      // Plot points
-      items.forEach(item => {
-        const cx = mapX(item.alpha);
-        const cy = mapY(item.rvat);
-        const r = item.status.code === '1' ? 8 : 6.5;
-        html += `
-          <g class="cursor-pointer" onmouseenter="showQuadrantTip(event, ${item.id})" onmouseleave="hideQuadrantTip()" onclick="openStockModal(${item.id})">
-            <circle cx="${cx}" cy="${cy}" r="${r + 4}" fill="${item.status.dot}" opacity="0.18" />
-            <circle cx="${cx}" cy="${cy}" r="${r}" fill="${item.status.dot}" stroke="#131722" stroke-width="1.5" />
-            <text x="${cx}" y="${cy - r - 4}" text-anchor="middle" fill="#D1D4DC" font-size="10" font-weight="600">${item.code}</text>
-          </g>
-        `;
-      });
-
-      svg.innerHTML = html;
-      window._latestEnriched = items;
-    }
-
-    function showQuadrantTip(evt, id) {
-      const item = (window._latestEnriched || []).find(x => x.id === id);
-      if (!item) return;
-      const tip = document.getElementById('quadrant-tooltip');
-      tip.innerHTML = `
-        <div class="flex items-center justify-between gap-3 border-b border-[#2A2E39] pb-1">
-          <span class="font-bold text-white">${item.code} ${item.name}</span>
-          <span class="font-mono text-white">$${item.close.toFixed(2)}</span>
-        </div>
-        <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] tabular-nums">
-          <span class="text-[#787B86]">日內α:</span><span class="text-right font-semibold ${item.alpha >= 0 ? 'text-[#00E676]' : 'text-[#FF5252]'}">${fmtSign(item.alpha, 2)}%</span>
-          <span class="text-[#787B86]">RVAT:</span><span class="text-right font-semibold text-[#FFD54F]">${item.rvat.toFixed(2)}x</span>
-          <span class="text-[#787B86]">日漲跌:</span><span class="text-right font-semibold text-white">${fmtSign(item.chg, 2)}%</span>
-        </div>
-        <div class="pt-1">
-          <span class="inline-block w-full text-center px-2 py-0.5 rounded text-[10px] font-semibold text-white" style="background:${item.status.bg}">${item.status.txt}</span>
-        </div>
-      `;
-      const containerRect = evt.currentTarget.ownerSVGElement.parentElement.getBoundingClientRect();
-      const x = evt.clientX - containerRect.left + 12;
-      const y = evt.clientY - containerRect.top - 12;
-      tip.style.left = `${Math.min(x, containerRect.width - 190)}px`;
-      tip.style.top = `${Math.max(8, y)}px`;
-      tip.classList.remove('hidden');
-    }
-
-    function hideQuadrantTip() {
-      document.getElementById('quadrant-tooltip').classList.add('hidden');
-    }
-
-    // =========================================================================
-    // 6. Alert Feed Logic
-    // =========================================================================
-    function pushAlert(item) {
-      const timeStr = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Hong_Kong', hour12: false });
-      const type = item.status.code === '3' ? 'risk' : 'bullish';
-      alertLogs.unshift({
-        id: Date.now() + Math.random(),
-        time: timeStr,
-        code: item.code,
-        name: item.name,
-        price: item.close.toFixed(2),
-        chg: fmtSign(item.chg, 2),
-        rvat: item.rvat.toFixed(2),
-        txt: item.status.txt,
-        bg: item.status.bg,
-        type
-      });
-      if (alertLogs.length > 50) alertLogs.pop();
-      renderAlerts();
-      if (state.toastEnabled && liveTimer) {
-        showToast(`${item.code} ${item.name} 觸發 ${item.status.txt}`);
-      }
-    }
-
-    function renderAlerts() {
-      const filtered = state.alertTab === 'all' ? alertLogs : alertLogs.filter(a => a.type === state.alertTab);
-      document.getElementById('alert-count').textContent = filtered.length;
-      const feed = document.getElementById('alert-feed');
-      if (filtered.length === 0) {
-        feed.innerHTML = `<div class="py-10 text-center text-xs text-[#787B86]">尚無符合分類的快訊紀錄<br/>點擊「啟動盤中模擬」或切換大盤情境即可觸發</div>`;
-        return;
-      }
-      feed.innerHTML = filtered.map(a => `
-        <div class="p-2.5 rounded-lg bg-[#131722] border border-[#2A2E39] space-y-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="px-2 py-0.5 rounded text-[10px] font-semibold text-white" style="background:${a.bg}">${a.txt}</span>
-            <span class="text-[10px] font-mono text-[#787B86]">${a.time}</span>
-          </div>
-          <div class="flex items-center justify-between text-xs tabular-nums">
-            <span class="font-bold text-white">${a.code} <span class="font-normal text-[#B2B5BE]">${a.name}</span></span>
-            <span class="font-mono text-[#D1D4DC]">$${a.price} · ${a.chg}% · <span class="text-[#FFD54F]">${a.rvat}x</span></span>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function setAlertTab(tab) {
-      state.alertTab = tab;
-      ['all', 'bullish', 'risk'].forEach(t => {
-        const el = document.getElementById(`atab-${t}`);
-        el.className = t === tab
-          ? 'px-2.5 py-1 rounded-md text-xs font-medium bg-[#2962FF] text-white cursor-pointer'
-          : 'px-2.5 py-1 rounded-md text-xs font-medium text-[#787B86] hover:text-white cursor-pointer';
-      });
-      renderAlerts();
-    }
-
-    function toggleToastSetting() {
-      state.toastEnabled = !state.toastEnabled;
-      const btn = document.getElementById('btn-toast-toggle');
-      btn.textContent = state.toastEnabled ? '彈窗: 開' : '彈窗: 關';
-      btn.className = state.toastEnabled
-        ? 'px-2 py-1 rounded text-[11px] font-medium bg-[#2962FF]/20 text-[#5B9CF6] border border-[#2962FF]/30 transition cursor-pointer'
-        : 'px-2 py-1 rounded text-[11px] font-medium bg-[#131722] text-[#787B86] border border-[#2A2E39] transition cursor-pointer';
-      saveState();
-    }
-
-    function clearAlertLog() {
-      alertLogs = [];
-      renderAlerts();
-      showToast('已清除所有快訊紀錄');
-    }
-
-    // =========================================================================
-    // 7. Interactive Controls & Scenarios
-    // =========================================================================
-    function syncRvatInput(val) {
-      const num = parseFloat(val);
-      if (isNaN(num) || num < 0.5) return;
-      state.rvatThresh = num;
-      document.getElementById('rvat-slider').value = Math.min(3.5, Math.max(0.8, num));
-      document.getElementById('rvat-number').value = num;
-      saveState();
-      renderAll(true);
-    }
-
-    function setRsPeriod(days) {
-      state.rsPeriod = days;
-      [10, 20, 60].forEach(d => {
-        const btn = document.getElementById(`rs-btn-${d}`);
-        btn.className = d === days
-          ? 'px-2 py-1 rounded text-xs font-medium transition cursor-pointer bg-[#2962FF] text-white'
-          : 'px-2 py-1 rounded text-xs font-medium transition cursor-pointer text-[#787B86] hover:text-white';
-      });
-      saveState();
-      renderAll(true);
-    }
-
-    function setSort(mode) {
-      state.sortMode = mode;
-      document.getElementById('sort-select').value = mode;
-      saveState();
-      renderAll(false);
-    }
-
-    function onSettingChange() {
-      state.sortMode = document.getElementById('sort-select').value;
-      saveState();
-      renderAll(false);
-    }
-
-    function setSignalFilter(code) {
-      state.activeFilter = (state.activeFilter === code && code !== 'all') ? 'all' : code;
-      renderAll(false);
-    }
-
-    function applyScenario(mode) {
-      state.scenario = mode;
-      ['normal', 'weak', 'bull'].forEach(k => {
-        const btn = document.getElementById(`sc-${k}`);
-        btn.className = k === mode
-          ? 'px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer bg-[#2962FF] text-white'
-          : 'px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer text-[#787B86] hover:text-white';
-      });
-
-      if (mode === 'normal') {
-        state.benchmark = JSON.parse(JSON.stringify(DEFAULT_BENCHMARK));
-        showToast('已套用「正常偏強」大盤情境');
-      } else if (mode === 'weak') {
-        state.benchmark.close = Number((state.benchmark.prev_close * 0.987).toFixed(0));
-        showToast('已套用「大盤急跌測試 (HSI -1.3%)」，逆市抗跌股已高亮');
-      } else if (mode === 'bull') {
-        state.benchmark.close = Number((state.benchmark.prev_close * 1.022).toFixed(0));
-        state.stocks.forEach(s => {
-          s.close = Number((s.close * 1.024).toFixed(2));
-          s.high = Math.max(s.high, s.close);
-          s.rvat = Number((s.rvat * 1.25).toFixed(2));
-          tickDirectionMap[s.id] = 'up';
+          return {
+            id: idx + 1,
+            code: String(item.sym || '').replace(/^HKEX:/i, ''),
+            name: item.name || String(item.sym || ''),
+            prev_close,
+            open,
+            high,
+            low,
+            close,
+            rvat: rv,
+            roc: {
+              10: Number((roc20 * 0.55).toFixed(2)),
+              20: roc20,
+              60: Number((roc20 * 1.6).toFixed(2))
+            },
+            tok: Boolean(item.tok)
+          };
         });
-        showToast('已套用「全面爆升市」情境');
+
+        state.nextId = state.stocks.length + 1;
+        state.dataSource = 'real';
+        state.updatedAt = payload.updatedAt || new Date().toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' });
+        lastSignalMap = {};
+        alertLogs = [];
+
+        updateDataSourceBadge();
+        renderAll(true);
+        showToast(`✅ 已更新真實港股報價 (${state.stocks.length} 檔 · ${state.updatedAt})`);
+      } catch (err) {
+        state.dataSource = 'mock';
+        updateDataSourceBadge();
+        renderAll(true);
+        if (isManual) {
+          showToast('⚠️ 找不到 ./data.json，已維持示範數據（請先於 GitHub Actions 執行更新）');
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+        if (label) label.textContent = '重新讀取真實報價';
       }
-      saveState();
-      renderAll(true);
     }
 
-    function toggleLiveSimulation() {
-      const btn = document.getElementById('btn-live');
-      const dot = document.getElementById('live-dot');
-      const label = document.getElementById('live-label');
-
+    // =========================================================================
+    // 2. Pine Script v6 Exact Calculations & Color Rules
+// ... existing code ... -->
       if (liveTimer) {
         clearInterval(liveTimer);
         liveTimer = null;
         dot.className = 'w-2 h-2 rounded-full bg-[#787B86]';
-        label.textContent = '啟動盤中模擬 (2.5s)';
+        label.textContent = '模擬盤中跳動 (關)';
         btn.classList.remove('border-[#00C853]/50', 'text-[#00E676]');
         showToast('已暫停盤中跳動模擬');
       } else {
         dot.className = 'w-2 h-2 rounded-full bg-[#00E676] live-dot';
-        label.textContent = '模擬運行中 (點擊暫停)';
+        label.textContent = '模擬盤中跳動 (開)';
         btn.classList.add('border-[#00C853]/50', 'text-[#00E676]');
         showToast('已啟動盤中即時模擬 (每 2.5 秒更新)');
-
-        liveTimer = setInterval(() => {
-          const bPct = (Math.random() - 0.5) * 0.0022;
-          state.benchmark.close = Math.round(state.benchmark.close * (1 + bPct));
-
-          state.stocks.forEach(s => {
-            if (Math.random() < 0.55) {
-              const pct = (Math.random() - 0.48) * 0.012;
-              const nextClose = Math.max(0.1, Number((s.close * (1 + pct)).toFixed(2)));
-              tickDirectionMap[s.id] = nextClose > s.close ? 'up' : nextClose < s.close ? 'down' : '';
-              s.close = nextClose;
-              if (s.close > s.high) s.high = s.close;
-              if (s.close < s.low) s.low = s.close;
-              s.rvat = Math.max(0.4, Number((s.rvat + (Math.random() - 0.45) * 0.16).toFixed(2)));
-            }
-          });
-          saveState();
-          renderAll(true);
-        }, 2500);
-      }
-    }
-
-    // =========================================================================
-    // 8. Stock Modal (Add / Edit / Delete)
-    // =========================================================================
-    function openStockModal(id) {
-      const modal = document.getElementById('stock-modal');
-      if (id === null) {
-        document.getElementById('modal-title').textContent = '新增自選港股標的';
-        document.getElementById('f-id').value = '';
-        document.getElementById('f-code').value = '9988';
-        document.getElementById('f-name').value = '阿里巴巴-W';
-        document.getElementById('f-prev').value = '95.20';
-        document.getElementById('f-open').value = '96.10';
-        document.getElementById('f-high').value = '99.20';
-        document.getElementById('f-low').value = '95.60';
-        document.getElementById('f-close').value = '98.50';
-        document.getElementById('f-rvat').value = '2.15';
-        document.getElementById('f-roc20').value = '12.5';
-        document.getElementById('f-tok').checked = true;
-        document.getElementById('btn-del-stock').classList.add('hidden');
-      } else {
-        const s = state.stocks.find(x => x.id === id);
-        if (!s) return;
-        document.getElementById('modal-title').textContent = `編輯標的 · ${s.code} ${s.name}`;
-        document.getElementById('f-id').value = s.id;
-        document.getElementById('f-code').value = s.code;
-        document.getElementById('f-name').value = s.name;
-        document.getElementById('f-prev').value = s.prev_close;
-        document.getElementById('f-open').value = s.open;
-        document.getElementById('f-high').value = s.high;
-        document.getElementById('f-low').value = s.low;
-        document.getElementById('f-close').value = s.close;
-        document.getElementById('f-rvat').value = s.rvat;
-        document.getElementById('f-roc20').value = s.roc[20] ?? 0;
-        document.getElementById('f-tok').checked = s.tok;
-        document.getElementById('btn-del-stock').classList.remove('hidden');
-      }
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeStockModal() {
-      const modal = document.getElementById('stock-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function saveStockForm(e) {
-      e.preventDefault();
-      const idVal = document.getElementById('f-id').value;
-      const roc20 = parseFloat(document.getElementById('f-roc20').value);
-      const payload = {
-        code: document.getElementById('f-code').value.trim(),
-        name: document.getElementById('f-name').value.trim(),
-        prev_close: parseFloat(document.getElementById('f-prev').value),
-        open: parseFloat(document.getElementById('f-open').value),
-        high: parseFloat(document.getElementById('f-high').value),
-        low: parseFloat(document.getElementById('f-low').value),
-        close: parseFloat(document.getElementById('f-close').value),
-        rvat: parseFloat(document.getElementById('f-rvat').value),
-        roc: { 10: Number((roc20 * 0.55).toFixed(1)), 20: roc20, 60: Number((roc20 * 1.6).toFixed(1)) },
-        tok: document.getElementById('f-tok').checked
-      };
-
-      if (idVal) {
-        const idx = state.stocks.findIndex(x => x.id === Number(idVal));
-        if (idx !== -1) state.stocks[idx] = { ...state.stocks[idx], ...payload };
-        showToast(`已更新 ${payload.code} ${payload.name}`);
-      } else {
-        state.stocks.push({ id: state.nextId++, ...payload });
-        showToast(`已新增 ${payload.code} ${payload.name}`);
-      }
-      saveState();
-      closeStockModal();
-      renderAll(true);
-    }
-
-    function deleteEditingStock() {
-      const idVal = Number(document.getElementById('f-id').value);
-      state.stocks = state.stocks.filter(x => x.id !== idVal);
-      saveState();
-      closeStockModal();
-      renderAll(false);
-      showToast('已從觀察池移除該標的');
-    }
-
-    // =========================================================================
-    // 9. Export CSV, JSON Import/Export, Reset & Utilities
-    // =========================================================================
-    function exportCsv() {
-      const bench = getBenchMetrics();
-      const rows = [['代號', '名稱', '現價', '日漲跌%', '自開盤%', '日內Alpha%', `RS(${state.rsPeriod}D)%`, 'RVAT', '收盤位%', '訊號']];
-      state.stocks.forEach(s => {
-        const m = computeStockMetrics(s, bench);
-        rows.push([m.code, m.name, m.close.toFixed(2), m.chg.toFixed(2), m.op_chg.toFixed(2), m.alpha.toFixed(2), m.rs_diff.toFixed(1), m.rvat.toFixed(2), Math.round(m.cpos), m.status.txt]);
-      });
-      const csv = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
-      downloadFile(csv, 'hkex_rvat_radar.csv', 'text/csv;charset=utf-8;');
-      showToast('已匯出 CSV 報表');
-    }
-
-    function exportJson() {
-      const data = JSON.stringify({ benchmark: state.benchmark, stocks: state.stocks, rvatThresh: state.rvatThresh, rsPeriod: state.rsPeriod }, null, 2);
-      downloadFile(data, 'hkex_watchlist_backup.json', 'application/json');
-      showToast('已匯出觀察池 JSON 備份');
-    }
-
-    function importJson(evt) {
-      const file = evt.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          if (Array.isArray(parsed.stocks)) {
-            state.stocks = parsed.stocks;
-            if (parsed.benchmark) state.benchmark = parsed.benchmark;
-            if (parsed.rvatThresh) state.rvatThresh = parsed.rvatThresh;
-            saveState();
-            syncUiToState();
-            renderAll(true);
-            showToast(`成功匯入 ${parsed.stocks.length} 檔觀察池標的`);
-          }
-        } catch {
-          showToast('JSON 格式錯誤，匯入失敗');
-        }
-      };
-      reader.readAsText(file);
-      evt.target.value = '';
-    }
-
-    function downloadFile(content, filename, mime) {
-      const blob = new Blob([content], { type: mime });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    function resetAllDefaults() {
-      if (liveTimer) toggleLiveSimulation();
-      localStorage.removeItem(STORAGE_KEY);
-      state.benchmark = JSON.parse(JSON.stringify(DEFAULT_BENCHMARK));
-      state.stocks = JSON.parse(JSON.stringify(DEFAULT_STOCKS));
-      state.rvatThresh = 1.5;
-      state.rsPeriod = 20;
-      state.sortMode = 'alpha';
-      state.activeFilter = 'all';
-      state.nextId = 11;
-      lastSignalMap = {};
-      alertLogs = [];
-      syncUiToState();
-      renderAll(true);
-      showToast('已重置所有港股預設數據與設定');
-    }
-
-    function toggleGuide() {
-      const body = document.getElementById('guide-body');
-      const chev = document.getElementById('guide-chevron');
-      body.classList.toggle('hidden');
-      chev.classList.toggle('rotate-180');
-    }
-
-    function showToast(msg) {
-      const container = document.getElementById('toast-container');
-      const el = document.createElement('div');
-      el.className = 'px-3.5 py-2.5 rounded-xl bg-[#1E222D] border border-[#2962FF]/50 text-xs font-medium text-white shadow-xl transition-all duration-300';
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(6px)';
-        setTimeout(() => el.remove(), 300);
-      }, 2600);
-    }
-
-    function syncUiToState() {
-      document.getElementById('sort-select').value = state.sortMode;
-      document.getElementById('rvat-slider').value = state.rvatThresh;
-      document.getElementById('rvat-number').value = state.rvatThresh;
-      setRsPeriod(state.rsPeriod);
-    }
-
+// ... existing code ... -->
     // =========================================================================
     // 10. Bootstrap
     // =========================================================================
@@ -1269,7 +660,7 @@
       syncUiToState();
       updateHktClock();
       setInterval(updateHktClock, 1000);
-      renderAll(true);
+      fetchRealMarketData(false);
     });
   </script>
 </body>
