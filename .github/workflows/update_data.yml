@@ -28,7 +28,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install --upgrade yfinance
+        run: pip install --upgrade yfinance akshare pandas
 
       - name: Fetch HKEX data
         run: python fetch_data.py
