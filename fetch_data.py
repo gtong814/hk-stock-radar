@@ -1,8 +1,11 @@
 import json
 import math
+import re
 import time
 from datetime import datetime, timezone, timedelta
 import pandas as pd
+import requests
+from bs4 import BeautifulSoup
 import yfinance as yf
 
 RS_LEN = 20
@@ -12,6 +15,7 @@ FALLBACK_STOCKS = [
     ("0700", "騰訊控股", "0700.HK"),
     ("0981", "中芯國際", "0981.HK"),
     ("1810", "小米集團", "1810.HK"),
+    ("1816", "中廣核電力", "1816.HK"),
     ("3690", "美團-W", "3690.HK"),
     ("9988", "阿里巴巴-W", "9988.HK"),
     ("9992", "泡泡瑪特", "9992.HK"),
@@ -28,28 +32,56 @@ def safe_float(val, default=0.0):
 
 
 def get_ggt_stocks():
-    """透過 akshare 自動獲取最新港股通成分股名單"""
-    try:
-        import akshare as ak
-        df = ak.stock_hk_ggt_components_em()
-        stocks = []
-        seen = set()
-        for _, row in df.iterrows():
-            raw_code = str(row["代码"]).strip()
-            name = str(row["名称"]).strip()
-            if not raw_code.isdigit():
+    """直接從港交所披露易 (HKEXnews) 抓取最新港股通名單，穩定且不被 GitHub Actions 封鎖"""
+    urls = [
+        "https://www2.hkexnews.hk/sdw/search/mutualmarket_c.aspx?t=hk",
+        "https://www2.hkexnews.hk/sdw/search/mutualmarket.aspx?t=hk",
+    ]
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    }
+
+    for url in urls:
+        try:
+            resp = requests.get(url, headers=headers, timeout=20)
+            resp.raise_for_status()
+            soup = BeautifulSoup(resp.text, "html.parser")
+            table = soup.find("table", id="mutualmarket-result")
+            if not table:
                 continue
-            code_int = int(raw_code)
-            disp_code = f"{code_int:04d}"
-            ysym = f"{code_int:04d}.HK"
-            if ysym not in seen:
-                seen.add(ysym)
-                stocks.append((disp_code, name, ysym))
-        if len(stocks) > 50:
-            print(f"[Info] 成功取得 {len(stocks)} 隻港股通成分股")
-            return stocks
-    except Exception as e:
-        print(f"[Warn] akshare 獲取港股通名單失敗，改用備用名單: {e}")
+
+            stocks = []
+            seen = set()
+            for tr in table.select("tbody tr"):
+                code_td = tr.select_one("td.col-stock-code .mobile-list-body")
+                name_td = tr.select_one("td.col-stock-name .mobile-list-body")
+                if not code_td or not name_td:
+                    continue
+
+                m = re.search(r"\d+", code_td.get_text(strip=True))
+                if not m:
+                    continue
+
+                code_int = int(m.group())
+                # 只保留一般港股主板代號 (排除部分非股票編號)
+                if code_int <= 0 or code_int >= 10000:
+                    continue
+
+                disp_code = f"{code_int:04d}"
+                ysym = f"{code_int:04d}.HK"
+                name = name_td.get_text(strip=True)
+
+                if ysym not in seen:
+                    seen.add(ysym)
+                    stocks.append((disp_code, name, ysym))
+
+            if len(stocks) > 100:
+                print(f"[Info] 成功從 HKEXnews 取得 {len(stocks)} 隻港股通成分股")
+                return stocks
+        except Exception as e:
+            print(f"[Warn] 讀取 {url} 失敗: {e}")
+
+    print("[Warn] HKEXnews 讀取失敗，改用備用名單")
     return FALLBACK_STOCKS
 
 
