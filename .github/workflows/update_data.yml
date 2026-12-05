@@ -2,12 +2,16 @@ name: Update HKEX Market Data
 
 on:
   schedule:
-    # 星期一至五 09:30 - 16:15 HKT (即 UTC 01:30 - 08:15) 每 15 分鐘更新
+    # 星期一至五 09:30 - 16:15 HKT (UTC 01:30 - 08:15) 每 15 分鐘更新
     - cron: "*/15 1-8 * * 1-5"
-  workflow_dispatch: # 容許你喺 GitHub Actions 手動按掣即時更新
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: update-hkex-data
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -15,6 +19,8 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -22,15 +28,39 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install yfinance
+        run: pip install --upgrade yfinance
 
       - name: Fetch HKEX data
         run: python fetch_data.py
 
-      - name: Commit and push data.json
+      - name: Sync and push data.json
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data.json
-          git diff --staged --quiet || git commit -m "chore: update HKEX data.json"
-          git push
+
+          cp data.json /tmp/data.json
+
+          for i in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/data.json data.json
+            git add data.json
+
+            if git diff --staged --quiet; then
+              echo "No changes to commit."
+              exit 0
+            fi
+
+            git commit -m "chore: update HKEX data.json"
+
+            if git push origin main; then
+              echo "Push succeeded."
+              exit 0
+            fi
+
+            echo "Push rejected, retrying ($i/3)..."
+            sleep 3
+          done
+
+          echo "Failed to push after 3 attempts."
+          exit 1
