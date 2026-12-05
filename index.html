@@ -1,667 +1,337 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" class="dark">
+<html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>港股爆升股熱力雷達 Pro · HKEX Heatmap Radar (RVAT Edition)</title>
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter & Noto Sans TC -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', '"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif'],
-            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
-          }
-        }
-      }
-    };
-  </script>
+  <title>港股爆升股熱力雷達 Pro (RVAT)</title>
   <style>
     :root {
-      --tv-bg: #131722;
-      --tv-panel: #1E222D;
-      --tv-border: #2A2E39;
-      --tv-text: #D1D4DC;
-      --tv-muted: #787B86;
+      --bg: #131722;
+      --panel: #1E222D;
+      --border: #2A2E39;
+      --text: #D1D4DC;
+      --muted: #868993;
+      --accent: #2962FF;
+      --gold: #FFD54F;
     }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background-color: var(--tv-bg);
-      color: var(--tv-text);
-      font-feature-settings: "tnum" on, "lnum" on;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.45;
     }
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
+    .container { max-width: 1360px; margin: 0 auto; }
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; padding: 14px 18px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 10px; margin-bottom: 14px;
     }
-    /* Custom subtle scrollbars */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+    .title-wrap h1 { font-size: 18px; font-weight: 700; color: #fff; }
+    .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 12px;
     }
-    ::-webkit-scrollbar-track {
-      background: #131722;
+    .badge-live { background: rgba(0, 200, 83, 0.18); color: #00E676; border: 1px solid rgba(0, 230, 118, 0.35); }
+    .badge-mock { background: rgba(255, 202, 40, 0.15); color: #FFD54F; border: 1px solid rgba(255, 213, 79, 0.35); }
+    .btn {
+      background: var(--accent); color: #fff; border: none; border-radius: 7px;
+      padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
     }
-    ::-webkit-scrollbar-thumb {
-      background: #2A2E39;
-      border-radius: 9999px;
+    .btn:hover { opacity: 0.9; }
+    .controls {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+      padding: 12px 16px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; margin-bottom: 14px; font-size: 13px;
     }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #434651;
+    .ctrl-group { display: flex; align-items: center; gap: 8px; }
+    select {
+      background: var(--bg); color: #fff; border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 10px; font-size: 13px;
     }
-    /* Tick flash animations */
-    @keyframes flashUp {
-      0% { background-color: rgba(0, 230, 118, 0.28); }
-      100% { background-color: transparent; }
+    input[type="range"] { accent-color: var(--accent); cursor: pointer; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+    .chip {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 5px 11px; font-size: 12px; cursor: pointer;
     }
-    @keyframes flashDown {
-      0% { background-color: rgba(255, 23, 68, 0.28); }
-      100% { background-color: transparent; }
+    .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .grid { display: grid; grid-template-columns: 1fr 300px; gap: 14px; align-items: start; }
+    @media (max-width: 1024px) { .grid { grid-template-columns: 1fr; } .chips { margin-left: 0; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; overflow: hidden;
     }
-    .tick-up {
-      animation: flashUp 0.9s ease-out;
+    .card-header {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      font-size: 14px; font-weight: 700; color: #fff;
+      display: flex; justify-content: space-between; align-items: center;
     }
-    .tick-down {
-      animation: flashDown 0.9s ease-out;
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 10px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: #222632; color: #B2B5BE; font-weight: 600; font-size: 12px; }
+    th:first-child, td:first-child, th:last-child, td:last-child { text-align: left; }
+    .sym-code { font-weight: 700; color: #fff; margin-right: 6px; }
+    .sym-name { color: var(--muted); font-size: 12px; }
+    .cell-pill {
+      display: inline-block; padding: 3px 8px; border-radius: 5px;
+      color: #fff; font-weight: 600; min-width: 64px; text-align: center;
     }
-    @keyframes pulseLive {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.35; transform: scale(0.8); }
+    .status-pill {
+      display: inline-block; padding: 4px 10px; border-radius: 6px;
+      color: #fff; font-weight: 600; font-size: 12px;
     }
-    .live-dot {
-      animation: pulseLive 1.4s ease-in-out infinite;
+    .bench-row td { background: #1A1F2B; font-weight: 600; border-top: 2px solid var(--border); }
+    .alert-list { padding: 12px; display: flex; flex-direction: column; gap: 8px; max-height: 560px; overflow-y: auto; }
+    .alert-item {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; font-size: 12px;
     }
-    /* Range slider styling */
-    input[type="range"] {
-      accent-color: #2962FF;
-    }
+    .alert-item .top { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; color: #fff; }
+    .alert-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 24px 10px; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col antialiased selection:bg-[#2962FF]/30 selection:text-white">
-
-  <!-- Toast Container -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
-
-  <!-- Top Header & Market Regime Bar -->
-  <header class="sticky top-0 z-30 bg-[#1E222D]/95 backdrop-blur border-b border-[#2A2E39]">
-    <div class="max-w-[1640px] mx-auto px-4 sm:px-6 py-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
-      <!-- Brand + Clock + Session Badge -->
-      <div class="flex items-center justify-between xl:justify-start gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#2962FF] via-[#00B0FF] to-[#00C853] flex items-center justify-center shadow-lg shadow-[#2962FF]/20 shrink-0">
-            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M14 7h7v7" />
-            </svg>
-          </div>
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-base sm:text-lg font-bold text-white tracking-tight">港股爆升股熱力雷達 Pro</h1>
-              <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#2962FF]/20 text-[#5B9CF6] border border-[#2962FF]/30">RVAT v6</span>
-              <span id="session-badge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#2A2E39] text-[#B2B5BE]">休市</span>
-              <span id="data-source-badge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#FFCA28]/15 text-[#FFD54F] border border-[#FFCA28]/30">🟡 載入數據中...</span>
-            </div>
-            <div class="flex items-center gap-2 text-xs text-[#787B86] mt-0.5 flex-wrap">
-              <span>HKT</span>
-              <span id="hkt-clock" class="font-mono text-[#D1D4DC] tabular-nums">--:--:--</span>
-              <span class="hidden sm:inline">·</span>
-              <span id="data-updated-at" class="text-[#B2B5BE]">數據更新：讀取中...</span>
-            </div>
-          </div>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="title-wrap">
+        <h1>港股爆升股熱力雷達 Pro (RVAT)</h1>
+        <div class="meta">
+          <span id="sourceBadge" class="badge badge-mock">讀取中...</span>
+          <span id="updatedAt">更新時間：--</span>
         </div>
       </div>
+      <button class="btn" id="refreshBtn">🔄 重新讀取真實報價</button>
+    </div>
 
-      <!-- Scenario Presets & Live Simulation Controls -->
-      <div class="flex items-center gap-2 flex-wrap">
-        <button id="btn-refresh-data" onclick="fetchRealMarketData(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#2962FF] hover:bg-[#1E53E5] text-white transition cursor-pointer shadow-sm shadow-[#2962FF]/25">
-          <span id="refresh-icon">🔄</span>
-          <span id="refresh-label">重新讀取真實報價</span>
-        </button>
-
-        <div class="inline-flex items-center bg-[#131722] border border-[#2A2E39] rounded-lg p-0.5">
-          <button onclick="applyScenario('normal')" id="sc-normal" class="px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer bg-[#2962FF] text-white">正常偏強</button>
-          <button onclick="applyScenario('weak')" id="sc-weak" class="px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer text-[#787B86] hover:text-white">大盤急跌 HSI -1.3%</button>
-          <button onclick="applyScenario('bull')" id="sc-bull" class="px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer text-[#787B86] hover:text-white">全面爆升市</button>
-        </div>
-
-        <button id="btn-live" onclick="toggleLiveSimulation()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#131722] hover:bg-[#252A38] text-[#D1D4DC] border border-[#2A2E39] transition cursor-pointer">
-          <span id="live-dot" class="w-2 h-2 rounded-full bg-[#787B86]"></span>
-          <span id="live-label">模擬盤中跳動 (關)</span>
-        </button>
+    <div class="controls">
+      <div class="ctrl-group">
+        <label for="sortMode">排序：</label>
+        <select id="sortMode">
+          <option value="alpha">日內 Alpha 由高到低</option>
+          <option value="rv">RVAT 由高到低</option>
+          <option value="chg">日漲跌% 由高到低</option>
+          <option value="orig">原始輸入順序</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <label for="rvatSlider">RVAT 閾值：<strong id="rvatVal">1.5x</strong></label>
+        <input type="range" id="rvatSlider" min="1.0" max="3.0" step="0.1" value="1.5" />
+      </div>
+      <div class="chips" id="filterChips">
+        <button class="chip active" data-filter="all">全部</button>
+        <button class="chip" data-filter="1">🔥 真突破</button>
+        <button class="chip" data-filter="2">🛡️ 逆市抗跌</button>
+        <button class="chip" data-filter="4">👀 異動吸籌</button>
+        <button class="chip" data-filter="3">⚠️ 高開派發</button>
+        <button class="chip" data-filter="5">📈 多頭延續</button>
       </div>
     </div>
-  </header>
 
-  <!-- Main Dashboard Content -->
-  <main class="flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
-
-    <!-- KPI Summary Row -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-      <!-- Benchmark Card (2 cols) -->
-      <div class="sm:col-span-2 bg-[#1E222D] border border-[#2A2E39] rounded-xl p-4 flex flex-col justify-between">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 text-[11px] font-bold rounded bg-[#FFD54F]/15 text-[#FFD54F] border border-[#FFD54F]/30">HSI:HSI</span>
-            <span class="text-xs font-medium text-[#787B86]">恒生指數基準</span>
-          </div>
-          <span id="kpi-hsi-regime" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#263238] text-[#FFD54F]">📊 大盤正常/偏強</span>
+    <div class="grid">
+      <div class="card">
+        <div class="card-header">
+          <span>自選港股池熱力矩陣</span>
+          <span id="countLabel" style="font-size:12px;color:var(--muted);">0 檔</span>
         </div>
-        <div class="mt-3 flex items-baseline justify-between gap-4">
-          <div class="flex items-baseline gap-2.5">
-            <span id="kpi-hsi-price" class="text-2xl font-bold text-white tabular-nums">20,450</span>
-            <span id="kpi-hsi-chg" class="text-sm font-semibold tabular-nums text-[#00E676]">+0.64%</span>
-          </div>
-          <div class="text-right">
-            <div id="kpi-hsi-rs-label" class="text-[11px] text-[#787B86]">20D ROC 基準</div>
-            <div id="kpi-hsi-rs" class="text-sm font-semibold tabular-nums text-[#26A69A]">+3.2%</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Counter: Breakout -->
-      <div onclick="setSignalFilter('1')" class="bg-[#1E222D] hover:bg-[#252A38] border border-[#2A2E39] rounded-xl p-4 cursor-pointer transition group">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-medium text-[#787B86] group-hover:text-white transition">🔥 RVAT領頭真突破</span>
-          <span class="w-2.5 h-2.5 rounded-full bg-[#00C853]"></span>
-        </div>
-        <div class="mt-2.5 flex items-baseline justify-between">
-          <span id="cnt-breakout" class="text-2xl font-bold text-white tabular-nums">0</span>
-          <span class="text-[11px] text-[#00E676]">領漲動能</span>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>港股代號</th>
+                <th>現價</th>
+                <th>日漲跌%</th>
+                <th>自開盤%</th>
+                <th>日內α</th>
+                <th>RS(20D)</th>
+                <th>RVAT</th>
+                <th>收盤位</th>
+                <th>資金與RS訊號</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
         </div>
       </div>
 
-      <!-- Counter: Defensive -->
-      <div onclick="setSignalFilter('2')" class="bg-[#1E222D] hover:bg-[#252A38] border border-[#2A2E39] rounded-xl p-4 cursor-pointer transition group">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-medium text-[#787B86] group-hover:text-white transition">🛡️ 逆市抗跌強勢</span>
-          <span class="w-2.5 h-2.5 rounded-full bg-[#AA00FF]"></span>
+      <div class="card">
+        <div class="card-header">
+          <span>🔔 觸發訊號快訊</span>
+          <span id="alertCount" style="font-size:12px;color:var(--muted);">0 則</span>
         </div>
-        <div class="mt-2.5 flex items-baseline justify-between">
-          <span id="cnt-defensive" class="text-2xl font-bold text-white tabular-nums">0</span>
-          <span class="text-[11px] text-[#CE93D8]">弱市護盤</span>
-        </div>
+        <div class="alert-list" id="alertList"></div>
       </div>
-
-      <!-- Counter: Accumulation -->
-      <div onclick="setSignalFilter('4')" class="bg-[#1E222D] hover:bg-[#252A38] border border-[#2A2E39] rounded-xl p-4 cursor-pointer transition group">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-medium text-[#787B86] group-hover:text-white transition">👀 同時段異動吸籌</span>
-          <span class="w-2.5 h-2.5 rounded-full bg-[#2962FF]"></span>
-        </div>
-        <div class="mt-2.5 flex items-baseline justify-between">
-          <span id="cnt-accum" class="text-2xl font-bold text-white tabular-nums">0</span>
-          <span class="text-[11px] text-[#64B5F6]">量能潛伏</span>
-        </div>
-      </div>
-
-      <!-- Counter: Distribution -->
-      <div onclick="setSignalFilter('3')" class="bg-[#1E222D] hover:bg-[#252A38] border border-[#2A2E39] rounded-xl p-4 cursor-pointer transition group">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-medium text-[#787B86] group-hover:text-white transition">⚠️ 高開派發</span>
-          <span class="w-2.5 h-2.5 rounded-full bg-[#D50000]"></span>
-        </div>
-        <div class="mt-2.5 flex items-baseline justify-between">
-          <span id="cnt-dist" class="text-2xl font-bold text-white tabular-nums">0</span>
-          <span class="text-[11px] text-[#FF5252]">派發警示</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Control Toolbar -->
-    <section class="bg-[#1E222D] border border-[#2A2E39] rounded-xl p-4 space-y-3.5">
-      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        <!-- Left Controls: Sort, RVAT Threshold, RS Period -->
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex items-center gap-2">
-            <label for="sort-select" class="text-xs text-[#787B86] whitespace-nowrap">排序</label>
-            <select id="sort-select" onchange="onSettingChange()" class="bg-[#131722] border border-[#2A2E39] text-[#D1D4DC] text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:border-[#2962FF] cursor-pointer">
-              <option value="alpha">日內 Alpha 由高到低</option>
-              <option value="rvat">RVAT 由高到低</option>
-              <option value="rs">RS 強度由高到低</option>
-              <option value="chg">日漲跌% 由高到低</option>
-              <option value="original">原始輸入順序</option>
-            </select>
-          </div>
-
-          <div class="flex items-center gap-2 bg-[#131722] border border-[#2A2E39] rounded-lg px-3 py-1.5">
-            <label for="rvat-slider" class="text-xs text-[#787B86] whitespace-nowrap">RVAT 閾值</label>
-            <input id="rvat-slider" type="range" min="0.8" max="3.5" step="0.1" value="1.5" oninput="syncRvatInput(this.value)" class="w-20 sm:w-24 cursor-pointer" />
-            <input id="rvat-number" type="number" min="0.5" max="5.0" step="0.1" value="1.5" oninput="syncRvatInput(this.value)" class="w-12 bg-transparent text-white text-xs font-bold tabular-nums text-right focus:outline-none" />
-            <span class="text-xs text-[#787B86]">x</span>
-          </div>
-
-          <div class="flex items-center gap-1 bg-[#131722] border border-[#2A2E39] rounded-lg p-0.5">
-            <span class="text-[11px] text-[#787B86] px-2">RS 週期</span>
-            <button onclick="setRsPeriod(10)" id="rs-btn-10" class="px-2 py-1 rounded text-xs font-medium transition cursor-pointer text-[#787B86] hover:text-white">10D</button>
-            <button onclick="setRsPeriod(20)" id="rs-btn-20" class="px-2 py-1 rounded text-xs font-medium transition cursor-pointer bg-[#2962FF] text-white">20D</button>
-            <button onclick="setRsPeriod(60)" id="rs-btn-60" class="px-2 py-1 rounded text-xs font-medium transition cursor-pointer text-[#787B86] hover:text-white">60D</button>
-          </div>
-        </div>
-
-        <!-- Right Controls: Search + Actions -->
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="relative flex-1 sm:flex-initial">
-            <svg class="w-3.5 h-3.5 text-[#787B86] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
-            </svg>
-            <input id="search-input" type="text" placeholder="搜尋代號或名稱..." oninput="renderAll(false)" class="w-full sm:w-44 bg-[#131722] border border-[#2A2E39] rounded-lg pl-8 pr-3 py-2 text-xs text-white placeholder-[#787B86] focus:outline-none focus:border-[#2962FF]" />
-          </div>
-
-          <button onclick="openStockModal(null)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#2962FF] hover:bg-[#1E53E5] text-white transition cursor-pointer">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-            <span>新增標的</span>
-          </button>
-
-          <button onclick="exportCsv()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#131722] hover:bg-[#252A38] text-[#D1D4DC] border border-[#2A2E39] transition cursor-pointer">
-            <span>匯出 CSV</span>
-          </button>
-
-          <button onclick="resetAllDefaults()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#131722] hover:bg-[#252A38] text-[#D1D4DC] border border-[#2A2E39] transition cursor-pointer">
-            <span>重置預設數據</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Filter Chips -->
-      <div id="filter-chips" class="flex items-center gap-1.5 flex-wrap pt-2 border-t border-[#2A2E39]/70"></div>
-    </section>
-
-    <!-- Main 2-Column Workspace -->
-    <section class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-
-      <!-- Left / Main Column (8 cols on xl) -->
-      <div class="xl:col-span-8 space-y-5 min-w-0">
-
-        <!-- 9-Column Heatmap Radar Table -->
-        <div class="bg-[#1E222D] border border-[#2A2E39] rounded-xl overflow-hidden shadow-xl shadow-black/20">
-          <div class="px-4 py-3 border-b border-[#2A2E39] flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2">
-              <h2 class="text-sm font-semibold text-white">自選港股池熱力矩陣</h2>
-              <span id="table-count" class="text-xs text-[#787B86] tabular-nums">(10 / 10)</span>
-            </div>
-            <div class="flex items-center gap-3 text-[11px] text-[#787B86]">
-              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#00E676]"></span>MA20 &gt; MA50 多頭</span>
-              <span class="hidden sm:inline">點擊任一列可編輯盤中數據</span>
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[820px]">
-              <thead>
-                <tr class="bg-[#181C27] border-b border-[#2A2E39] text-[11px] font-semibold text-[#B2B5BE] select-none">
-                  <th onclick="setSort('original')" class="py-3 px-3.5 cursor-pointer hover:text-white transition">港股代號</th>
-                  <th class="py-3 px-2.5 text-right">現價</th>
-                  <th onclick="setSort('chg')" class="py-3 px-2.5 text-right cursor-pointer hover:text-white transition">日漲跌% ↕</th>
-                  <th class="py-3 px-2.5 text-right">自開盤%</th>
-                  <th onclick="setSort('alpha')" class="py-3 px-2.5 text-right cursor-pointer hover:text-white transition">日內α ↕</th>
-                  <th onclick="setSort('rs')" id="th-rs-label" class="py-3 px-2.5 text-right cursor-pointer hover:text-white transition">RS(20D) ↕</th>
-                  <th onclick="setSort('rvat')" class="py-3 px-2.5 text-right cursor-pointer hover:text-white transition">RVAT ↕</th>
-                  <th class="py-3 px-2.5 text-center">收盤位</th>
-                  <th class="py-3 px-3.5 text-center">資金與RS訊號</th>
-                </tr>
-              </thead>
-              <tbody id="heatmap-tbody" class="divide-y divide-[#2A2E39]/70 text-xs tabular-nums"></tbody>
-              <tfoot id="heatmap-tfoot" class="border-t-2 border-[#2A2E39] bg-[#181C27] text-xs tabular-nums font-medium"></tfoot>
-            </table>
-          </div>
-        </div>
-
-        <!-- Interactive Quadrant Scatter Plot: RVAT x Intraday Alpha -->
-        <div class="bg-[#1E222D] border border-[#2A2E39] rounded-xl overflow-hidden shadow-xl shadow-black/20">
-          <div class="px-4 py-3 border-b border-[#2A2E39] flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <h2 class="text-sm font-semibold text-white">RVAT × 日內 Alpha 資金動能象限圖</h2>
-              <p class="text-[11px] text-[#787B86]">右上象限代表同時跑贏恒指 (α &gt; 0%) 且出現同時段異常爆量 (RVAT ≥ 閾值) 的核心強勢股</p>
-            </div>
-            <div class="flex items-center gap-3 text-[11px] text-[#787B86]">
-              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#00C853]"></span>真突破</span>
-              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#2962FF]"></span>吸籌</span>
-              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#AA00FF]"></span>抗跌</span>
-              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#D50000]"></span>派發</span>
-            </div>
-          </div>
-          <div class="relative p-3 sm:p-4 bg-[#131722]/60">
-            <svg id="quadrant-svg" viewBox="0 0 760 320" class="w-full h-auto block select-none"></svg>
-            <!-- Floating SVG Tooltip -->
-            <div id="quadrant-tooltip" class="hidden absolute z-20 pointer-events-none bg-[#1E222D]/95 border border-[#2A2E39] rounded-lg px-3 py-2 shadow-xl text-xs space-y-1 min-w-[175px]"></div>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Right Sidebar Column (4 cols on xl) -->
-      <aside class="xl:col-span-4 space-y-5 min-w-0">
-
-        <!-- Real-Time Alert Feed -->
-        <div class="bg-[#1E222D] border border-[#2A2E39] rounded-xl flex flex-col overflow-hidden shadow-xl shadow-black/20">
-          <div class="px-4 py-3 border-b border-[#2A2E39] flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-[#00E676]"></span>
-              <h2 class="text-sm font-semibold text-white">即時快訊紀錄</h2>
-              <span id="alert-count" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-[#2A2E39] text-[#D1D4DC] tabular-nums">0</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <button id="btn-toast-toggle" onclick="toggleToastSetting()" class="px-2 py-1 rounded text-[11px] font-medium bg-[#2962FF]/20 text-[#5B9CF6] border border-[#2962FF]/30 transition cursor-pointer">彈窗: 開</button>
-              <button onclick="clearAlertLog()" class="text-[11px] text-[#787B86] hover:text-white transition cursor-pointer">清除</button>
-            </div>
-          </div>
-
-          <!-- Alert Filter Tabs -->
-          <div class="px-3 pt-2.5 pb-2 border-b border-[#2A2E39]/70 flex items-center gap-1.5">
-            <button onclick="setAlertTab('all')" id="atab-all" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[#2962FF] text-white cursor-pointer">全部</button>
-            <button onclick="setAlertTab('bullish')" id="atab-bullish" class="px-2.5 py-1 rounded-md text-xs font-medium text-[#787B86] hover:text-white cursor-pointer">強勢買訊</button>
-            <button onclick="setAlertTab('risk')" id="atab-risk" class="px-2.5 py-1 rounded-md text-xs font-medium text-[#787B86] hover:text-white cursor-pointer">風險警示</button>
-          </div>
-
-          <div id="alert-feed" class="p-3 space-y-2 overflow-y-auto max-h-[420px] min-h-[240px]"></div>
-        </div>
-
-        <!-- Collapsible GitHub Pages & Pine Script Sync Guide -->
-        <div class="bg-[#1E222D] border border-[#2A2E39] rounded-xl overflow-hidden">
-          <button onclick="toggleGuide()" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[#252A38] transition cursor-pointer">
-            <div class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-[#5B9CF6]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span class="text-sm font-semibold text-white">GitHub Pages 部署與觀察池同步</span>
-            </div>
-            <svg id="guide-chevron" class="w-4 h-4 text-[#787B86] transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-          <div id="guide-body" class="hidden px-4 pb-4 pt-1 border-t border-[#2A2E39]/70 space-y-3 text-xs text-[#B2B5BE]">
-            <ol class="list-decimal list-inside space-y-1.5 text-[11px] leading-relaxed">
-              <li>將本單一檔案命名為 <code class="px-1.5 py-0.5 rounded bg-[#131722] text-[#FFD54F]">index.html</code> 並推送至 GitHub Repository 根目錄。</li>
-              <li>前往 Repo <strong>Settings → Pages</strong>，選擇 <code class="px-1 py-0.5 rounded bg-[#131722] text-white">main</code> 分支即可免費上線。</li>
-              <li>所有自選港股與參數設定皆自動保存於瀏覽器 <code class="px-1 py-0.5 rounded bg-[#131722] text-white">localStorage</code>，也可透過下方 JSON 備份/還原。</li>
-            </ol>
-            <div class="flex items-center gap-2 pt-1">
-              <button onclick="exportJson()" class="flex-1 px-3 py-2 rounded-lg text-xs font-medium bg-[#131722] hover:bg-[#252A38] text-[#D1D4DC] border border-[#2A2E39] transition cursor-pointer">匯出觀察池 JSON</button>
-              <button onclick="document.getElementById('json-file-input').click()" class="flex-1 px-3 py-2 rounded-lg text-xs font-medium bg-[#131722] hover:bg-[#252A38] text-[#D1D4DC] border border-[#2A2E39] transition cursor-pointer">匯入觀察池 JSON</button>
-              <input id="json-file-input" type="file" accept="application/json" class="hidden" onchange="importJson(event)" />
-            </div>
-          </div>
-        </div>
-
-      </aside>
-    </section>
-  </main>
-
-  <!-- Footer -->
-  <footer class="border-t border-[#2A2E39] bg-[#1E222D]/60 py-3.5 px-4 text-center text-xs text-[#787B86]">
-    港股爆升股熱力雷達 Pro (RVAT Edition) · 對應 TradingView Pine Script v6 邏輯 · 支援 GitHub Pages 零依賴部署
-  </footer>
-
-  <!-- Add / Edit Stock Modal -->
-  <div id="stock-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div class="bg-[#1E222D] border border-[#2A2E39] rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
-      <div class="px-5 py-4 border-b border-[#2A2E39] flex items-center justify-between">
-        <div>
-          <h3 id="modal-title" class="text-base font-bold text-white">編輯標的</h3>
-          <p class="text-xs text-[#787B86] mt-0.5">修改後即時套用 Pine Script v6 訊號與熱力色塊規則</p>
-        </div>
-        <button onclick="closeStockModal()" class="p-1.5 rounded-lg text-[#787B86] hover:text-white hover:bg-[#2A2E39] cursor-pointer">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
-      <form onsubmit="saveStockForm(event)" class="p-5 space-y-3.5">
-        <input type="hidden" id="f-id" />
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs text-[#787B86] mb-1">港股代號</label>
-            <input id="f-code" type="text" required class="w-full bg-[#131722] border border-[#2A2E39] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#2962FF]" />
-          </div>
-          <div>
-            <label class="block text-xs text-[#787B86] mb-1">股票名稱</label>
-            <input id="f-name" type="text" required class="w-full bg-[#131722] border border-[#2A2E39] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#2962FF]" />
-          </div>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div>
-            <label class="block text-xs text-[#787B86] mb-1">昨收 (Prev)</label>
-            <input id="f-prev" type="number" step="0.01" min="0.01" required class="w-full bg-[#131722] border border-[#2A2E39] rounded-lg px-2.5 py-2 text-xs text-white tabular-nums focus:outline-none focus:border-[#2962FF]" />
-          </div>
-          <div>
-            <label class="block text-xs text-[#787B86] mb-1">開盤 (Open)</label>
-            <input id="f-open" type="number" step="0.01" min="0.01" required class="w-full bg-[#131722] border border-[#2A2E39] rounded-lg px-2.5 py-2 text-xs text-white tabular-nums focus:outline-none focus:border-[#2962FF]" />
-          </div>
-          <div>
-            <label class="block text-xs text-[#787B86] mb-1">最高 (High)</label>
-            <input id="f-high" type="number" step="0.01" min="0.01" required class="w-full bg-[#131722] border border-[#2A2E39] rounded-lg px-2.5 py-2 text-xs text-white tabular-nums focus:outline-none focus:border-[#2962FF]" />
-          </div>
-          <div>
-            <label class="block text-xs text-[#787B86] mb-1">最低 (Low)</label>
-            <input id="f-low" type="number" step="0.01" min="0.01" required class="w-full bg-[#131722] border border-[#2A2E39] rounded-lg px-2.5 py-2 text-xs text-white tabular-nums focus:outline-none focus:border-[#2962FF]" />
-          </div>
-        </div>
-        <div class="grid grid-cols-3 gap-3">
-          <div>
-            <label class="block text-xs text-[#787B86] mb-1">現價 (Close)</label>
-            <input id="f-close" type="number" step="0.01" min="0.01" required class="w-full bg-[#131722] border border-[#2A2E39] rounded-lg px-3 py-2 text-xs text-white tabular-nums focus:outline-none focus:border-[#2962FF]" />
-          </div>
-          <div>
-            <label class="block text-xs text-[#787B86] mb-1">RVAT 倍數 (x)</label>
-            <input id="f-rvat" type="number" step="0.01" min="0.1" required class="w-full bg-[#131722] border border-[#2A2E39] rounded-lg px-3 py-2 text-xs text-white tabular-nums focus:outline-none focus:border-[#2962FF]" />
-          </div>
-          <div>
-            <label class="block text-xs text-[#787B86] mb-1">20D ROC (%)</label>
-            <input id="f-roc20" type="number" step="0.1" required class="w-full bg-[#131722] border border-[#2A2E39] rounded-lg px-3 py-2 text-xs text-white tabular-nums focus:outline-none focus:border-[#2962FF]" />
-          </div>
-        </div>
-        <div class="pt-1">
-          <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input id="f-tok" type="checkbox" class="w-4 h-4 rounded accent-[#2962FF]" />
-            <span class="text-xs text-[#D1D4DC]">均線多頭排列 (Close &gt; SMA20 &gt; SMA50)</span>
-          </label>
-        </div>
-        <div class="pt-3 border-t border-[#2A2E39] flex items-center justify-between gap-2">
-          <button type="button" id="btn-del-stock" onclick="deleteEditingStock()" class="px-3 py-2 rounded-lg text-xs font-medium text-[#FF5252] hover:bg-[#FF1744]/15 transition cursor-pointer">刪除此標的</button>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="closeStockModal()" class="px-4 py-2 rounded-lg text-xs font-medium bg-[#131722] hover:bg-[#252A38] text-[#D1D4DC] border border-[#2A2E39] cursor-pointer">取消</button>
-            <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#2962FF] hover:bg-[#1E53E5] text-white cursor-pointer">儲存更新</button>
-          </div>
-        </div>
-      </form>
     </div>
   </div>
 
-  <!-- Main Application Script -->
   <script>
-    // =========================================================================
-    // 1. Constants, Default Dataset & LocalStorage Persistence
-    // =========================================================================
-    const STORAGE_KEY = 'hkex_rvat_radar_pro_v2';
-
-    const DEFAULT_BENCHMARK = {
-      prev_close: 20320,
-      close: 20450,
-      roc: { 10: 1.8, 20: 3.2, 60: 7.5 }
+    const MOCK_DATA = {
+      updatedAt: "示範數據 (未找到 data.json)",
+      bench: { sym: "HSI", name: "恒生指數", price: 20450, chg: -0.35, roc: 2.1 },
+      stocks: [
+        { sym: "0700", name: "騰訊控股", price: 418.2, chg: 1.45, op: 0.9, rv: 1.32, cp: 74, tok: true, roc: 6.8 },
+        { sym: "0981", name: "中芯國際", price: 28.95, chg: 1.76, op: 1.22, rv: 1.85, cp: 78, tok: true, roc: 12.4 },
+        { sym: "1810", name: "小米集團", price: 28.45, chg: 4.21, op: 2.89, rv: 2.65, cp: 88, tok: true, roc: 18.2 },
+        { sym: "3690", name: "美團-W", price: 172.5, chg: 2.43, op: -1.32, rv: 1.62, cp: 42, tok: true, roc: 8.5 },
+        { sym: "1888", name: "建滔積層板", price: 8.64, chg: 2.13, op: 1.17, rv: 1.54, cp: 71, tok: true, roc: 5.4 },
+        { sym: "2269", name: "藥明生物", price: 16.82, chg: -0.85, op: -0.4, rv: 0.92, cp: 38, tok: false, roc: -3.2 },
+        { sym: "1548", name: "金斯瑞生物", price: 12.4, chg: 0.65, op: 0.3, rv: 1.75, cp: 68, tok: true, roc: 4.1 },
+        { sym: "9992", name: "泡泡瑪特", price: 89.2, chg: 6.44, op: 3.96, rv: 2.95, cp: 92, tok: true, roc: 24.5 },
+        { sym: "1378", name: "中國宏橋", price: 13.18, chg: 1.12, op: 0.75, rv: 1.18, cp: 64, tok: true, roc: 7.9 },
+        { sym: "0388", name: "香港交易所", price: 312.6, chg: -0.25, op: -0.1, rv: 0.88, cp: 51, tok: false, roc: 1.5 }
+      ]
     };
-
-    const DEFAULT_STOCKS = [
-      { id: 1,  code: '0700', name: '騰訊控股',       prev_close: 414.00, open: 416.20, high: 420.40, low: 414.60, close: 418.80, rvat: 1.18, roc: { 10: 5.2, 20: 10.4, 60: 16.5 }, tok: true },
-      { id: 2,  code: '0981', name: '中芯國際',       prev_close: 28.45,  open: 28.60,  high: 29.25,  low: 28.35,  close: 28.95,  rvat: 1.92, roc: { 10: 8.6, 20: 14.8, 60: 26.0 }, tok: true },
-      { id: 3,  code: '1810', name: '小米集團',       prev_close: 27.30,  open: 27.65,  high: 28.65,  low: 27.50,  close: 28.45,  rvat: 2.42, roc: { 10: 11.4, 20: 19.2, 60: 34.0 }, tok: true },
-      { id: 4,  code: '3690', name: '美團-W',         prev_close: 168.40, open: 174.80, high: 176.20, low: 171.20, close: 172.50, rvat: 1.86, roc: { 10: 2.1, 20: 5.4, 60: 12.0 }, tok: true },
-      { id: 5,  code: '1888', name: '建滔積層板',     prev_close: 8.46,   open: 8.54,   high: 8.70,   low: 8.48,   close: 8.64,   rvat: 1.24, roc: { 10: 7.8, 20: 16.2, 60: 22.4 }, tok: true },
-      { id: 6,  code: '2269', name: '藥明生物',       prev_close: 16.80,  open: 16.68,  high: 16.76,  low: 16.32,  close: 16.46,  rvat: 0.88, roc: { 10: -3.4, 20: -5.2, 60: -11.0 }, tok: false },
-      { id: 7,  code: '1548', name: '金斯瑞生物科技', prev_close: 11.60,  open: 11.50,  high: 11.58,  low: 11.12,  close: 11.24,  rvat: 1.08, roc: { 10: -4.8, 20: -8.4, 60: -14.2 }, tok: false },
-      { id: 8,  code: '9992', name: '泡泡瑪特',       prev_close: 83.80,  open: 85.80,  high: 89.80,  low: 85.20,  close: 89.20,  rvat: 3.18, roc: { 10: 16.5, 20: 29.4, 60: 52.0 }, tok: true },
-      { id: 9,  code: '1378', name: '中國宏橋',       prev_close: 13.44,  open: 13.48,  high: 13.68,  low: 13.36,  close: 13.58,  rvat: 1.76, roc: { 10: 6.2, 20: 11.8, 60: 19.5 }, tok: true },
-      { id: 10, code: '0388', name: '香港交易所',     prev_close: 311.40, open: 312.00, high: 314.20, low: 310.80, close: 312.80, rvat: 0.94, roc: { 10: 1.9, 20: 4.1, 60: 8.8 }, tok: true }
-    ];
 
     let state = {
-      benchmark: JSON.parse(JSON.stringify(DEFAULT_BENCHMARK)),
-      stocks: JSON.parse(JSON.stringify(DEFAULT_STOCKS)),
+      data: MOCK_DATA,
+      isLive: false,
+      sortMode: "alpha",
       rvatThresh: 1.5,
-      rsPeriod: 20,
-      sortMode: 'alpha',
-      activeFilter: 'all',
-      alertTab: 'all',
-      toastEnabled: true,
-      scenario: 'normal',
-      dataSource: 'mock',
-      updatedAt: '',
-      nextId: 11
+      filter: "all"
     };
 
-    let liveTimer = null;
-// ... existing code ... -->
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          benchmark: state.benchmark,
-          stocks: state.stocks,
-          rvatThresh: state.rvatThresh,
-          rsPeriod: state.rsPeriod,
-          sortMode: state.sortMode,
-          toastEnabled: state.toastEnabled,
-          nextId: state.nextId
-        }));
-      } catch (e) {
-        console.warn('LocalStorage save failed:', e);
-      }
+    const fmtPct = (v, d = 2) => (v > 0 ? "+" : "") + v.toFixed(d) + "%";
+    const chgBg = (v) =>
+      v >= 5 ? "rgba(0,230,118,0.85)" :
+      v >= 2 ? "rgba(38,166,154,0.72)" :
+      v > 0 ? "rgba(38,166,154,0.42)" :
+      v <= -5 ? "rgba(255,23,68,0.85)" :
+      v <= -2 ? "rgba(239,83,80,0.72)" : "rgba(239,83,80,0.42)";
+
+    const rsBg = (v, hi, mid) =>
+      v >= hi ? "rgba(0,230,118,0.85)" :
+      v >= mid ? "rgba(38,166,154,0.68)" :
+      v > 0 ? "rgba(38,166,154,0.38)" :
+      v <= -hi ? "rgba(255,23,68,0.8)" :
+      v <= -mid ? "rgba(239,83,80,0.48)" : "rgba(55,71,79,0.5)";
+
+    const rvatBg = (rv, th) =>
+      rv >= 2.5 ? "rgba(255,145,0,0.9)" :
+      rv >= th ? "rgba(255,202,40,0.72)" : "rgba(55,71,79,0.5)";
+
+    function getStatus(s, bench, th) {
+      const rss = s.roc - bench.roc;
+      const isBreakout = s.chg > 2.0 && s.op > 1.5 && s.rv >= th && s.cp >= 70 && s.tok && rss > 0;
+      const isDefensive = bench.chg < -0.5 && s.chg > 0.5 && s.op > 0.5 && rss > 0 && s.cp >= 60;
+      const isDist = s.chg > 2.0 && s.op < 0;
+      const isAccum = s.rv >= th && Math.abs(s.chg) <= 2.5 && s.cp >= 60 && s.tok && rss > 0;
+      const isTrend = s.tok && rss > 5.0 && s.chg > 0;
+
+      if (isBreakout) return { code: 1, txt: "🔥 RVAT領頭真突破", bg: "#00C853" };
+      if (isDefensive) return { code: 2, txt: "🛡️ 逆市抗跌強勢", bg: "#AA00FF" };
+      if (isDist) return { code: 3, txt: "⚠️ 高開派發", bg: "#D50000" };
+      if (isAccum) return { code: 4, txt: "👀 同時段異動吸籌", bg: "#2962FF" };
+      if (isTrend) return { code: 5, txt: "📈 RS多頭延續", bg: "#00695C" };
+      return { code: 0, txt: "盤整/觀望", bg: "#37474F" };
     }
 
-    // =========================================================================
-    // 1.5 Fetch Real HKEX Market Data from ./data.json (GitHub Actions + yfinance)
-    // =========================================================================
-    function updateDataSourceBadge() {
-      const badge = document.getElementById('data-source-badge');
-      const updatedEl = document.getElementById('data-updated-at');
-      if (state.dataSource === 'real') {
-        badge.textContent = '🟢 真實數據 (data.json)';
-        badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#00C853]/20 text-[#00E676] border border-[#00C853]/35';
-        updatedEl.textContent = `最後更新：${state.updatedAt || '剛剛'}`;
-      } else {
-        badge.textContent = '🟡 示範數據 (未找到 data.json)';
-        badge.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#FFCA28]/15 text-[#FFD54F] border border-[#FFCA28]/30';
-        updatedEl.textContent = '目前使用內置模擬數據（部署至 GitHub Pages 並執行 Actions 後將自動切換）';
-      }
+    function render() {
+      const { bench, stocks, updatedAt } = state.data;
+      const th = state.rvatThresh;
+
+      const badge = document.getElementById("sourceBadge");
+      badge.className = "badge " + (state.isLive ? "badge-live" : "badge-mock");
+      badge.textContent = state.isLive ? "🟢 真實數據 (data.json)" : "🟡 示範數據 (Mock)";
+      document.getElementById("updatedAt").textContent = "更新時間：" + (updatedAt || "--");
+
+      let rows = stocks.map((s, idx) => {
+        const alpha = s.chg - bench.chg;
+        const rsDiff = s.roc - bench.roc;
+        const st = getStatus(s, bench, th);
+        return { ...s, idx, alpha, rsDiff, st };
+      });
+
+      if (state.sortMode === "alpha") rows.sort((a, b) => b.alpha - a.alpha);
+      else if (state.sortMode === "rv") rows.sort((a, b) => b.rv - a.rv);
+      else if (state.sortMode === "chg") rows.sort((a, b) => b.chg - a.chg);
+      else rows.sort((a, b) => a.idx - b.idx);
+
+      const alerts = rows.filter(r => [1, 2, 3, 4].includes(r.st.code));
+      const visible = state.filter === "all" ? rows : rows.filter(r => String(r.st.code) === state.filter);
+
+      document.getElementById("countLabel").textContent = `${visible.length} / ${rows.length} 檔`;
+      document.getElementById("alertCount").textContent = `${alerts.length} 則`;
+
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = visible.map(r => `
+        <tr>
+          <td><span class="sym-code">${r.sym}</span><span class="sym-name">${r.name}</span></td>
+          <td>${r.price.toFixed(2)}</td>
+          <td><span class="cell-pill" style="background:${chgBg(r.chg)}">${fmtPct(r.chg)}</span></td>
+          <td><span class="cell-pill" style="background:${chgBg(r.op)}">${fmtPct(r.op)}</span></td>
+          <td><span class="cell-pill" style="background:${rsBg(r.alpha, 3, 1)}">${fmtPct(r.alpha)}</span></td>
+          <td><span class="cell-pill" style="background:${rsBg(r.rsDiff, 10, 3)}">${fmtPct(r.rsDiff, 1)}</span></td>
+          <td><span class="cell-pill" style="background:${rvatBg(r.rv, th)}">${r.rv.toFixed(2)}x</span></td>
+          <td><span class="cell-pill" style="background:${r.cp >= 75 ? "rgba(38,166,154,0.65)" : "rgba(55,71,79,0.5)"}">${Math.round(r.cp)}%</span></td>
+          <td><span class="status-pill" style="background:${r.st.bg}">${r.st.txt}</span></td>
+        </tr>
+      `).join("") + `
+        <tr class="bench-row">
+          <td style="color:var(--gold)">基準: 恒指 (HSI)</td>
+          <td style="color:var(--gold)">${Math.round(bench.price)}</td>
+          <td><span class="cell-pill" style="background:${chgBg(bench.chg)}">${fmtPct(bench.chg)}</span></td>
+          <td style="color:var(--muted)">-</td>
+          <td style="color:var(--muted)">0.00%</td>
+          <td><span class="cell-pill" style="background:${rsBg(bench.roc, 5, 1)}">${fmtPct(bench.roc, 1)}</span></td>
+          <td style="color:var(--muted)">-</td>
+          <td style="color:var(--muted)">-</td>
+          <td style="color:var(--gold)">${bench.chg < -0.5 ? "📉 大盤偏弱 (尋求抗跌股)" : "📊 大盤正常 / 偏強"}</td>
+        </tr>
+      `;
+
+      const alertList = document.getElementById("alertList");
+      alertList.innerHTML = alerts.length
+        ? alerts.map(a => `
+            <div class="alert-item">
+              <div class="top">
+                <span>${a.sym} ${a.name}</span>
+                <span>${a.price.toFixed(2)}</span>
+              </div>
+              <div style="margin-bottom:4px;"><span class="status-pill" style="background:${a.st.bg}">${a.st.txt}</span></div>
+              <div style="color:var(--muted)">日漲跌 ${fmtPct(a.chg)} ｜ α ${fmtPct(a.alpha)} ｜ RVAT ${a.rv.toFixed(2)}x</div>
+            </div>
+          `).join("")
+        : `<div class="alert-empty">目前暫無強勢突破、抗跌或派發快訊</div>`;
     }
 
-    async function fetchRealMarketData(isManual = false) {
-      const btn = document.getElementById('btn-refresh-data');
-      const label = document.getElementById('refresh-label');
-      if (btn) btn.disabled = true;
-      if (label) label.textContent = '讀取中...';
-
+    async function loadRealData() {
       try {
-        const res = await fetch(`./data.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const payload = await res.json();
-
-        if (!payload || !Array.isArray(payload.stocks) || payload.stocks.length === 0) {
-          throw new Error('data.json 格式無效或無標的資料');
-        }
-
-        // Stop live simulation if running so real prices are not overwritten
-        if (liveTimer) toggleLiveSimulation();
-
-        // Map benchmark (HSI)
-        if (payload.bench) {
-          const bPrice = Number(payload.bench.price) || 20000;
-          const bChg = Number(payload.bench.chg) || 0;
-          const bRoc = Number(payload.bench.roc) || 0;
-          const bPrev = bChg !== -100 ? bPrice / (1 + bChg / 100) : bPrice;
-          state.benchmark = {
-            prev_close: bPrev,
-            close: bPrice,
-            roc: {
-              10: Number((bRoc * 0.55).toFixed(2)),
-              20: bRoc,
-              60: Number((bRoc * 1.6).toFixed(2))
-            }
-          };
-        }
-
-        // Map stocks from exact data.json schema
-        state.stocks = payload.stocks.map((item, idx) => {
-          const close = Number(item.price) || 0;
-          const chg = Number(item.chg) || 0;
-          const op = Number(item.op) || 0;
-          const rv = Number(item.rv) || 1.0;
-          const cp = Math.min(100, Math.max(0, Number(item.cp ?? 50)));
-          const roc20 = Number(item.roc) || 0;
-
-          const prev_close = chg !== -100 ? close / (1 + chg / 100) : close;
-          const open = op !== -100 ? close / (1 + op / 100) : close;
-          const syntheticRange = Math.max(0.02, close * 0.02);
-          const low = Math.max(0.01, close - (cp / 100) * syntheticRange);
-          const high = low + syntheticRange;
-
-          return {
-            id: idx + 1,
-            code: String(item.sym || '').replace(/^HKEX:/i, ''),
-            name: item.name || String(item.sym || ''),
-            prev_close,
-            open,
-            high,
-            low,
-            close,
-            rvat: rv,
-            roc: {
-              10: Number((roc20 * 0.55).toFixed(2)),
-              20: roc20,
-              60: Number((roc20 * 1.6).toFixed(2))
-            },
-            tok: Boolean(item.tok)
-          };
-        });
-
-        state.nextId = state.stocks.length + 1;
-        state.dataSource = 'real';
-        state.updatedAt = payload.updatedAt || new Date().toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' });
-        lastSignalMap = {};
-        alertLogs = [];
-
-        updateDataSourceBadge();
-        renderAll(true);
-        showToast(`✅ 已更新真實港股報價 (${state.stocks.length} 檔 · ${state.updatedAt})`);
+        const res = await fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const json = await res.json();
+        if (!json || !Array.isArray(json.stocks) || !json.bench) throw new Error("Invalid format");
+        state.data = json;
+        state.isLive = true;
       } catch (err) {
-        state.dataSource = 'mock';
-        updateDataSourceBadge();
-        renderAll(true);
-        if (isManual) {
-          showToast('⚠️ 找不到 ./data.json，已維持示範數據（請先於 GitHub Actions 執行更新）');
-        }
-      } finally {
-        if (btn) btn.disabled = false;
-        if (label) label.textContent = '重新讀取真實報價';
+        console.warn("Using mock data:", err);
+        state.data = MOCK_DATA;
+        state.isLive = false;
       }
+      render();
     }
 
-    // =========================================================================
-    // 2. Pine Script v6 Exact Calculations & Color Rules
-// ... existing code ... -->
-      if (liveTimer) {
-        clearInterval(liveTimer);
-        liveTimer = null;
-        dot.className = 'w-2 h-2 rounded-full bg-[#787B86]';
-        label.textContent = '模擬盤中跳動 (關)';
-        btn.classList.remove('border-[#00C853]/50', 'text-[#00E676]');
-        showToast('已暫停盤中跳動模擬');
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-[#00E676] live-dot';
-        label.textContent = '模擬盤中跳動 (開)';
-        btn.classList.add('border-[#00C853]/50', 'text-[#00E676]');
-        showToast('已啟動盤中即時模擬 (每 2.5 秒更新)');
-// ... existing code ... -->
-    // =========================================================================
-    // 10. Bootstrap
-    // =========================================================================
-    window.addEventListener('DOMContentLoaded', () => {
-      loadState();
-      syncUiToState();
-      updateHktClock();
-      setInterval(updateHktClock, 1000);
-      fetchRealMarketData(false);
+    document.getElementById("refreshBtn").addEventListener("click", loadRealData);
+    document.getElementById("sortMode").addEventListener("change", (e) => {
+      state.sortMode = e.target.value;
+      render();
     });
+    document.getElementById("rvatSlider").addEventListener("input", (e) => {
+      state.rvatThresh = parseFloat(e.target.value);
+      document.getElementById("rvatVal").textContent = state.rvatThresh.toFixed(1) + "x";
+      render();
+    });
+    document.getElementById("filterChips").addEventListener("click", (e) => {
+      if (!e.target.classList.contains("chip")) return;
+      document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+      e.target.classList.add("active");
+      state.filter = e.target.dataset.filter;
+      render();
+    });
+
+    loadRealData();
   </script>
 </body>
 </html>
