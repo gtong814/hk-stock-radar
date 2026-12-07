@@ -424,9 +424,9 @@
   <script>
     const RADAR_BASE_URL = "https://gtong814.github.io/hk-stock-radar/";
     const RADAR_DATA_CANDIDATES = [
+      "https://gtong814.github.io/hk-stock-radar/data.json",
       "https://gtong814.github.io/hk-stock-radar/data/data.json",
-      "https://gtong814.github.io/hk-stock-radar/data/signals.json",
-      "https://gtong814.github.io/hk-stock-radar/data/radar.json"
+      "https://gtong814.github.io/hk-stock-radar/data/signals.json"
     ];
 
     const SECTORS_33 = [
@@ -1093,22 +1093,22 @@
           const data = await res.json();
           const arr = Array.isArray(data)
             ? data
-            : Array.isArray(data.items)
-              ? data.items
-              : Array.isArray(data.signals)
-                ? data.signals
-                : Array.isArray(data.rows)
-                  ? data.rows
-                  : Array.isArray(data.alerts)
-                    ? data.alerts
+            : Array.isArray(data.stocks)
+              ? data.stocks
+              : Array.isArray(data.items)
+                ? data.items
+                : Array.isArray(data.signals)
+                  ? data.signals
+                  : Array.isArray(data.rows)
+                    ? data.rows
                     : [];
           if (arr.length) {
             for (const row of arr) {
-              const rawSym = row.code || row.symbol || row.ticker || row["港股代號"] || "";
+              const rawSym = row.sym || row.code || row.symbol || row.ticker || row["港股代號"] || "";
               const sym5 = normalizeSymbol5d(rawSym);
               if (sym5) radarMap.set(sym5, row);
             }
-            const upAt = data.updated_at ? ` · ${data.updated_at}` : "";
+            const upAt = data.updatedAt || data.updated_at ? ` · ${data.updatedAt || data.updated_at}` : "";
             radarSyncStatus = `已同步 Radar Pro (${radarMap.size} 檔${upAt})`;
             return;
           }
