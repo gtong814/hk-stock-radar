@@ -1,384 +1,1186 @@
 <!DOCTYPE html>
-<html lang="zh-HK">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>港股通爆升股熱力雷達 Pro (RVAT)</title>
+  <title>港股通多均線結構看板（Sniper 精準版 × HK Stock Radar 協同）</title>
   <style>
-    :root {
-      --bg: #131722;
-      --panel: #1E222D;
-      --border: #2A2E39;
-      --text: #D1D4DC;
-      --muted: #868993;
-      --accent: #2962FF;
-      --gold: #FFD54F;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 16px;
-      line-height: 1.45;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      background: #0b1118;
+      color: #e6edf3;
     }
-    .container { max-width: 1400px; margin: 0 auto; }
     .topbar {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; padding: 14px 18px; background: var(--panel);
-      border: 1px solid var(--border); border-radius: 10px; margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: #111a24;
+      border-bottom: 1px solid #223041;
     }
-    .title-wrap h1 { font-size: 18px; font-weight: 700; color: #fff; }
-    .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; font-size: 12px; color: var(--muted); }
-    .badge {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 12px;
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
     }
-    .badge-live { background: rgba(0, 200, 83, 0.18); color: #00E676; border: 1px solid rgba(0, 230, 118, 0.35); }
-    .badge-mock { background: rgba(255, 202, 40, 0.15); color: #FFD54F; border: 1px solid rgba(255, 213, 79, 0.35); }
-    .btn {
-      background: var(--accent); color: #fff; border: none; border-radius: 7px;
-      padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+    .meta-info {
+      font-size: 12px;
+      color: #9fb0c3;
+      margin-top: 3px;
     }
-    .btn:hover { opacity: 0.9; }
-    .controls {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
-      padding: 12px 16px; background: var(--panel); border: 1px solid var(--border);
-      border-radius: 10px; margin-bottom: 14px; font-size: 13px;
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
     }
-    .ctrl-group { display: flex; align-items: center; gap: 6px; }
-    select, input[type="text"] {
-      background: var(--bg); color: #fff; border: 1px solid var(--border);
-      border-radius: 6px; padding: 6px 10px; font-size: 13px;
+    select, input, button, a.btn-link {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #2b3c4f;
+      background: #162230;
+      color: #e6edf3;
+      font-size: 13px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
-    input[type="text"] { width: 170px; }
-    input[type="range"] { accent-color: var(--accent); cursor: pointer; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; padding-top: 6px; border-top: 1px solid var(--border); }
-    .chip {
-      background: var(--bg); color: var(--text); border: 1px solid var(--border);
-      border-radius: 999px; padding: 5px 11px; font-size: 12px; cursor: pointer;
+    button, a.btn-link {
+      cursor: pointer;
+      background: #1e3247;
     }
-    .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .grid { display: grid; grid-template-columns: 1fr 310px; gap: 14px; align-items: start; }
-    @media (max-width: 1024px) { .grid { grid-template-columns: 1fr; } }
+    button:hover, a.btn-link:hover {
+      background: #28425e;
+    }
+    .btn-sniper {
+      background: #14532d;
+      border-color: #22c55e;
+      color: #bbf7d0;
+      font-weight: 700;
+    }
+    .btn-sniper:hover {
+      background: #166534;
+    }
+    .btn-sniper.active {
+      background: #22c55e;
+      border-color: #4ade80;
+      color: #052e16;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.35);
+    }
+    .btn-resonance {
+      background: #422006;
+      border-color: #f59e0b;
+      color: #fde68a;
+      font-weight: 700;
+    }
+    .btn-resonance:hover {
+      background: #713f12;
+    }
+    .btn-resonance.active {
+      background: #f59e0b;
+      border-color: #fcd34d;
+      color: #1c1917;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.4);
+    }
+    .btn-radar-mini {
+      padding: 2px 7px;
+      font-size: 11px;
+      border-radius: 4px;
+      background: #172554;
+      border: 1px solid #3b82f6;
+      color: #93c5fd;
+      font-weight: 600;
+    }
+    .btn-radar-mini:hover {
+      background: #1e3a8a;
+      color: #ffffff;
+    }
+    .chk-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: #cbd5e1;
+      padding: 5px 8px;
+      border: 1px solid #2b3c4f;
+      border-radius: 6px;
+      background: #162230;
+      cursor: pointer;
+      user-select: none;
+    }
+    .main-grid {
+      display: grid;
+      grid-template-columns: 385px 1fr;
+      height: calc(100vh - 70px);
+    }
+    .sidebar {
+      border-right: 1px solid #223041;
+      overflow-y: auto;
+      padding: 10px;
+      background: #0e1620;
+    }
     .card {
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 10px; overflow: hidden;
+      padding: 10px 12px;
+      border: 1px solid #1e2d3d;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      background: #131e2b;
+      cursor: pointer;
     }
-    .card-header {
-      padding: 12px 16px; border-bottom: 1px solid var(--border);
-      font-size: 14px; font-weight: 700; color: #fff;
-      display: flex; justify-content: space-between; align-items: center;
+    .card.active {
+      border-color: #38bdf8;
+      background: #182738;
     }
-    .table-wrap { overflow-x: auto; max-height: 720px; overflow-y: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-    th, td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    th { background: #222632; color: #B2B5BE; font-weight: 600; font-size: 12px; position: sticky; top: 0; z-index: 2; }
-    th:first-child, td:first-child, th:last-child, td:last-child { text-align: left; }
-    .tv-link {
-      color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
     }
-    .tv-link:hover .sym-code, .tv-link:hover .bench-title { color: #64B5F6; text-decoration: underline; }
-    .sym-code { font-weight: 700; color: #fff; margin-right: 4px; transition: color 0.15s; }
-    .sym-name { color: var(--muted); font-size: 12px; }
-    .cell-pill {
-      display: inline-block; padding: 3px 8px; border-radius: 5px;
-      color: #fff; font-weight: 600; min-width: 64px; text-align: center;
+    .up { color: #22c55e; }
+    .down { color: #ef4444; }
+    .flat { color: #9fb0c3; }
+    .card-sub {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+      margin-top: 6px;
+      font-size: 11px;
     }
-    .status-pill {
-      display: inline-block; padding: 4px 10px; border-radius: 6px;
-      color: #fff; font-weight: 600; font-size: 12px;
+    .tag-score {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      background: #172554;
+      color: #60a5fa;
+      border: 1px solid #1d4ed8;
     }
-    .bench-row td { background: #1A1F2B; font-weight: 600; border-bottom: 2px solid var(--border); }
-    .alert-list { padding: 12px; display: flex; flex-direction: column; gap: 8px; max-height: 720px; overflow-y: auto; }
-    .alert-item {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
-      padding: 10px 12px; font-size: 12px;
+    .tag-score.high {
+      background: #14532d;
+      color: #4ade80;
+      border-color: #15803d;
     }
-    .alert-item .top { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; color: #fff; }
-    .alert-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 24px 10px; }
+    .tag-resonance {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      background: #451a03;
+      color: #fbbf24;
+      border: 1px solid #d97706;
+    }
+    .tag-radar {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+      background: #0f2942;
+      color: #38bdf8;
+      border: 1px solid #0284c7;
+    }
+    .tag-sector {
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #1c3147;
+      color: #93c5fd;
+    }
+    .tag-flow {
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #222c38;
+      color: #cbd5e1;
+    }
+    .tag-code {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      background: #1b382c;
+      color: #4ade80;
+    }
+    .tag-ready {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      background: #3f2213;
+      color: #fb923c;
+      border: 1px solid #9a3412;
+    }
+    .tag-vcp {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      background: #2c1d45;
+      color: #c084fc;
+      border: 1px solid #6b21a8;
+    }
+    .detail-pane {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .detail-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #223041;
+    }
+    .chart-box {
+      border: 1px solid #223041;
+      border-radius: 8px;
+      background: #101923;
+      padding: 10px;
+    }
+    canvas {
+      width: 100%;
+      height: 340px;
+      display: block;
+    }
+    .panel-box {
+      border: 1px solid #223041;
+      border-radius: 8px;
+      background: #121c28;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.75;
+    }
+    .sector-stat-box {
+      border: 1px solid #223041;
+      border-radius: 8px;
+      background: #121c28;
+      padding: 12px;
+    }
+    .sector-stat-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .sector-stat-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .sector-stat-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+    }
+    .sector-table-wrap {
+      overflow-x: auto;
+      max-height: 230px;
+      overflow-y: auto;
+    }
+    table.sector-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.sector-table th,
+    table.sector-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #1e2d3d;
+      text-align: left;
+      white-space: nowrap;
+    }
+    table.sector-table th {
+      position: sticky;
+      top: 0;
+      background: #182534;
+      color: #9fb0c3;
+      z-index: 1;
+    }
+    table.sector-table tr.sec-row {
+      cursor: pointer;
+    }
+    table.sector-table tr.sec-row:hover {
+      background: #1a293a;
+    }
+    table.sector-table tr.sec-row.active-sec {
+      background: #17324d;
+      outline: 1px solid #38bdf8;
+    }
+    @media (max-width: 900px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+      .sidebar {
+        max-height: 320px;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="topbar">
-      <div class="title-wrap">
-        <h1>港股通爆升股熱力雷達 Pro (全市場 RVAT 掃描)</h1>
-        <div class="meta">
-          <span id="sourceBadge" class="badge badge-mock">讀取中...</span>
-          <span id="updatedAt">更新時間：--</span>
-        </div>
-      </div>
-      <button class="btn" id="refreshBtn">🔄 重新讀取真實報價</button>
+  <div class="topbar">
+    <div class="title-wrap">
+      <h1>港股通多均線結構看板（Sniper × HK Stock Radar 協同）</h1>
+      <div class="meta-info" id="metaInfo">載入中...</div>
     </div>
-
-    <div class="controls">
-      <div class="ctrl-group">
-        <input type="text" id="searchInput" placeholder="🔍 搜尋代號或名稱 (如 1816)" />
-      </div>
-      <div class="ctrl-group">
-        <label for="sortMode">排序：</label>
-        <select id="sortMode">
-          <option value="alpha">日內 Alpha 由高到低</option>
-          <option value="rv">RVAT 由高到低</option>
-          <option value="chg">日漲跌% 由高到低</option>
-          <option value="rs">RS(20D) 由高到低</option>
-        </select>
-      </div>
-      <div class="ctrl-group">
-        <label for="limitSelect">顯示：</label>
-        <select id="limitSelect">
-          <option value="50" selected>前 50 檔</option>
-          <option value="100">前 100 檔</option>
-          <option value="9999">全部港股通</option>
-        </select>
-      </div>
-      <div class="ctrl-group">
-        <label for="rvatSlider">RVAT 閾值：<strong id="rvatVal">1.5x</strong></label>
-        <input type="range" id="rvatSlider" min="1.0" max="3.0" step="0.1" value="1.5" />
-      </div>
-      <div class="chips" id="filterChips">
-        <button class="chip active" data-filter="all">全部</button>
-        <button class="chip" data-filter="1">🔥 RVAT領頭真突破</button>
-        <button class="chip" data-filter="2">🛡️ 逆市抗跌強勢</button>
-        <button class="chip" data-filter="4">👀 同時段異動吸籌</button>
-        <button class="chip" data-filter="3">⚠️ 高開派發</button>
-        <button class="chip" data-filter="5">📈 RS多頭延續</button>
-      </div>
-    </div>
-
-    <div class="grid">
-      <div class="card">
-        <div class="card-header">
-          <span>港股通熱力矩陣（點擊代號開 TradingView 圖表）</span>
-          <span id="countLabel" style="font-size:12px;color:var(--muted);">0 檔</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>港股代號</th>
-                <th>現價</th>
-                <th>日漲跌%</th>
-                <th>自開盤%</th>
-                <th>日內α</th>
-                <th>RS(20D)</th>
-                <th>RVAT</th>
-                <th>收盤位</th>
-                <th>資金與RS訊號</th>
-              </tr>
-            </thead>
-            <tbody id="tableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <span>🔔 港股通觸發快訊 (Top 50)</span>
-          <span id="alertCount" style="font-size:12px;color:var(--muted);">0 則</span>
-        </div>
-        <div class="alert-list" id="alertList"></div>
-      </div>
+    <div class="toolbar">
+      <button id="sniperQuickBtn" class="btn-sniper" type="button" title="一鍵篩選：Sniper 評分 ≥ 70 分，且符合準備爆升或三段式 VCP">
+        一鍵精選：70分+ 準備爆升/VCP
+      </button>
+      <button id="resonanceQuickBtn" class="btn-resonance" type="button" title="篩選同時命中 HK Stock Radar 異動訊號及多均線高分結構的雙重共振股">
+        ⚡ 雙重共振
+      </button>
+      <input id="searchInput" type="text" placeholder="搜尋代號或名稱..." />
+      <select id="sectorFilter" aria-label="板塊篩選">
+        <option value="">全部板塊</option>
+      </select>
+      <select id="stageFilter" aria-label="階段篩選">
+        <option value="">全部階段</option>
+      </select>
+      <select id="patternFilter" aria-label="形態篩選">
+        <option value="">全部形態</option>
+        <option value="ANY_SETUP">準備爆升 或 VCP</option>
+        <option value="READY">準備爆升</option>
+        <option value="VCP">三段式 VCP</option>
+        <option value="BOTH">VCP + 準備爆升</option>
+      </select>
+      <label class="chk-wrap" title="只顯示 20 日日均成交額 >= 2,000 萬港元">
+        <input id="liquidOnlyChk" type="checkbox" checked />
+        <span>日均成交 ≥ 2000萬</span>
+      </label>
+      <a class="btn-link" href="https://gtong814.github.io/hk-stock-radar/" target="_blank" rel="noopener">開啟 HK Stock Radar ↗</a>
+      <button id="copySummaryBtn" type="button" title="將當前篩選結果整理成盤後複盤文字清單並複製到剪貼簿">複製複盤清單</button>
+      <button id="reloadBtn" type="button">重新讀取</button>
     </div>
   </div>
 
+  <div class="main-grid">
+    <aside class="sidebar" id="stockList"></aside>
+    <section class="detail-pane">
+      <div class="detail-header">
+        <div>
+          <div id="detailTitle" style="font-size: 18px; font-weight: 700;">請選擇股票</div>
+          <div id="detailHeadline" style="font-size: 13px; color: #9fb0c3; margin-top: 4px;"></div>
+        </div>
+        <div id="detailBadges" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;"></div>
+      </div>
+
+      <div class="chart-box">
+        <canvas id="priceCanvas" width="960" height="340"></canvas>
+      </div>
+
+      <div class="panel-box" id="infoPanel">
+        <div><strong>板塊：</strong><span id="panelSector">-</span></div>
+        <div><strong>日期：</strong><span id="panelDate">-</span> <strong>收市：</strong><span id="panelClose">-</span> <strong>EMA60：</strong><span id="panelLifeline">-</span></div>
+        <div><strong>Sniper 評分與 RS：</strong><span id="panelScoreRs">-</span></div>
+        <div><strong>Radar 雷達協同狀態：</strong><span id="panelRadarStatus">-</span></div>
+        <div><strong>三段式 VCP（T1 → T2 → T3）：</strong><span id="panelVcpTiers">-</span></div>
+        <div><strong>支撐位（S1 / S2 / S3）：</strong><span id="panelSupports">-</span></div>
+        <div><strong>長線帶（EMA576/676）：</strong><span id="panelLongBand">-</span></div>
+        <div><strong>資金流與成交額：</strong><span id="panelFlow">-</span></div>
+      </div>
+
+      <div class="sector-stat-box">
+        <div class="sector-stat-head">
+          <div class="sector-stat-title">板塊強弱統計（點擊板塊可聯動篩選）</div>
+          <div class="sector-stat-actions">
+            <select id="sectorSortSel" aria-label="板塊排序">
+              <option value="SETUP">按 準備爆升/VCP 數</option>
+              <option value="RESONANCE">按 ⚡雙重共振 數</option>
+              <option value="HIGH70">按 ≥70分 數</option>
+              <option value="AVG_SCORE">按 平均 Sniper 分</option>
+              <option value="RS20">按 平均 RS20</option>
+            </select>
+            <button id="toggleSectorStatBtn" type="button">收合統計</button>
+          </div>
+        </div>
+        <div class="sector-table-wrap" id="sectorStatBody">
+          <table class="sector-table">
+            <thead>
+              <tr>
+                <th>板塊</th>
+                <th>檔數</th>
+                <th>⚡共振</th>
+                <th>≥70分</th>
+                <th>準備爆升</th>
+                <th>VCP</th>
+                <th>平均分</th>
+                <th>平均 RS20</th>
+              </tr>
+            </thead>
+            <tbody id="sectorStatTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <script>
-    const MOCK_DATA = {
-      updatedAt: "示範數據 (未找到 data.json)",
-      bench: { sym: "HSI", name: "恒生指數", price: 20450, chg: -0.35, roc: 2.1 },
-      stocks: [
-        { sym: "0700", name: "騰訊控股", price: 418.2, chg: 1.45, op: 0.9, rv: 1.32, cp: 74, tok: true, roc: 6.8 },
-        { sym: "1810", name: "小米集團", price: 28.45, chg: 4.21, op: 2.89, rv: 2.65, cp: 88, tok: true, roc: 18.2 },
-        { sym: "1816", name: "中廣核電力", price: 3.12, chg: 2.63, op: 1.95, rv: 1.88, cp: 82, tok: true, roc: 9.4 }
-      ]
-    };
+    const RADAR_BASE_URL = "https://gtong814.github.io/hk-stock-radar/";
+    const RADAR_DATA_CANDIDATES = [
+      "https://gtong814.github.io/hk-stock-radar/data/signals.json",
+      "https://gtong814.github.io/hk-stock-radar/data/radar.json",
+      "https://gtong814.github.io/hk-stock-radar/signals.json"
+    ];
 
-    let state = {
-      data: MOCK_DATA,
-      isLive: false,
-      sortMode: "alpha",
-      rvatThresh: 1.5,
-      filter: "all",
-      search: "",
-      limit: 50
-    };
+    const SECTORS_33 = [
+      "石油及天然氣", "煤炭", "黃金及貴金屬", "一般金屬及礦石", "紙及林業產品",
+      "化學製品", "工業", "汽車", "電器及消閒電子產品", "紡織、服裝及配飾",
+      "食物及飲料", "醫療保健", "農業產品", "鐘錶珠寶", "家庭及個人護理用品",
+      "零售", "酒店、餐飲及休閒", "媒體", "運輸", "工商及專業服務",
+      "交通設施", "電訊服務", "公用事業", "銀行", "保險",
+      "其他金融", "地產", "建築", "資訊科技器材", "軟件服務",
+      "半導體", "綜合企業", "其他"
+    ];
 
-    // 轉換港股代號為 TradingView 圖表連結 (自動去除前導零，例如 0700 -> HKEX:700)
-    const tvUrl = (sym) => {
-      if (sym === "HSI") return "https://www.tradingview.com/chart/?symbol=HSI:HSI";
-      const num = parseInt(sym, 10);
-      return `https://www.tradingview.com/chart/?symbol=HKEX:${isNaN(num) ? sym : num}`;
-    };
+    let allSignals = [];
+    let radarMap = new Map(); // normalized 0xxxx.HK -> radar record
+    let radarSyncStatus = "同步中...";
+    let selectedSymbol = null;
+    let sniper70Active = false;
+    let resonanceOnlyActive = false;
 
-    const fmtPct = (v, d = 2) => (v > 0 ? "+" : "") + v.toFixed(d) + "%";
-    const chgBg = (v) =>
-      v >= 5 ? "rgba(0,230,118,0.85)" :
-      v >= 2 ? "rgba(38,166,154,0.72)" :
-      v > 0 ? "rgba(38,166,154,0.42)" :
-      v <= -5 ? "rgba(255,23,68,0.85)" :
-      v <= -2 ? "rgba(239,83,80,0.72)" : "rgba(239,83,80,0.42)";
-
-    const rsBg = (v, hi, mid) =>
-      v >= hi ? "rgba(0,230,118,0.85)" :
-      v >= mid ? "rgba(38,166,154,0.68)" :
-      v > 0 ? "rgba(38,166,154,0.38)" :
-      v <= -hi ? "rgba(255,23,68,0.8)" :
-      v <= -mid ? "rgba(239,83,80,0.48)" : "rgba(55,71,79,0.5)";
-
-    const rvatBg = (rv, th) =>
-      rv >= 2.5 ? "rgba(255,145,0,0.9)" :
-      rv >= th ? "rgba(255,202,40,0.72)" : "rgba(55,71,79,0.5)";
-
-    function getStatus(s, bench, th) {
-      const rss = s.roc - bench.roc;
-      const isBreakout = s.chg > 2.0 && s.op > 1.5 && s.rv >= th && s.cp >= 70 && s.tok && rss > 0;
-      const isDefensive = bench.chg < -0.5 && s.chg > 0.5 && s.op > 0.5 && rss > 0 && s.cp >= 60;
-      const isDist = s.chg > 2.0 && s.op < 0;
-      const isAccum = s.rv >= th && Math.abs(s.chg) <= 2.5 && s.cp >= 60 && s.tok && rss > 0;
-      const isTrend = s.tok && rss > 5.0 && s.chg > 0;
-
-      if (isBreakout) return { code: 1, txt: "🔥 RVAT領頭真突破", bg: "#00C853" };
-      if (isDefensive) return { code: 2, txt: "🛡️ 逆市抗跌強勢", bg: "#AA00FF" };
-      if (isDist) return { code: 3, txt: "⚠️ 高開派發", bg: "#D50000" };
-      if (isAccum) return { code: 4, txt: "👀 同時段異動吸籌", bg: "#2962FF" };
-      if (isTrend) return { code: 5, txt: "📈 RS多頭延續", bg: "#00695C" };
-      return { code: 0, txt: "盤整/觀望", bg: "#37474F" };
+    function normalizeSymbol5d(raw) {
+      const s = String(raw ?? "").trim().toUpperCase();
+      if (!s) return "";
+      const numPart = s.endsWith(".HK") ? s.slice(0, -3).trim() : s;
+      if (/^\d+$/.test(numPart)) {
+        return `${numPart.padStart(5, "0")}.HK`;
+      }
+      return s;
     }
 
-    function render() {
-      const { bench, stocks, updatedAt } = state.data;
-      const th = state.rvatThresh;
-      const q = state.search.trim().toLowerCase();
+    function buildRadarStockUrl(symbol) {
+      const sym5 = normalizeSymbol5d(symbol);
+      const url = new URL(RADAR_BASE_URL);
+      if (sym5) {
+        url.searchParams.set("symbol", sym5);
+        url.searchParams.set("q", sym5.replace(".HK", ""));
+      }
+      return url.toString();
+    }
 
-      const badge = document.getElementById("sourceBadge");
-      badge.className = "badge " + (state.isLive ? "badge-live" : "badge-mock");
-      badge.textContent = state.isLive ? `🟢 港股通真實數據 (${stocks.length} 隻)` : "🟡 示範數據 (Mock)";
-      document.getElementById("updatedAt").textContent = "更新時間：" + (updatedAt || "--");
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
 
-      let rows = stocks.map((s) => {
-        const alpha = s.chg - bench.chg;
-        const rsDiff = s.roc - bench.roc;
-        const st = getStatus(s, bench, th);
-        return { ...s, alpha, rsDiff, st };
+    function getSectorLabel(item) {
+      return item && item.sector ? item.sector : "其他";
+    }
+
+    function getStageCodeLabel(item) {
+      if (!item) return "";
+      if (item.stage_code) return item.stage_code;
+      const st = String(item.stage || "");
+      if (st.includes("階段二")) return "S2";
+      if (st.includes("階段三")) return "S3";
+      if (st.includes("階段一")) return "S1";
+      return "OBS";
+    }
+
+    function isReadyBreakout(item) {
+      return Boolean(item && (item.is_ready_breakout || item.setup === "準備爆升"));
+    }
+
+    function isVcpSetup(item) {
+      return Boolean(item && item.is_vcp);
+    }
+
+    function getScore(item) {
+      return Number(item?.sniper_score ?? 0);
+    }
+
+    function getRadarMatch(item) {
+      const sym5 = normalizeSymbol5d(item?.symbol);
+      return sym5 ? radarMap.get(sym5) || null : null;
+    }
+
+    function isDoubleResonance(item) {
+      const radarHit = Boolean(getRadarMatch(item));
+      const setupHit = getScore(item) >= 70 && (isReadyBreakout(item) || isVcpSetup(item));
+      return radarHit && setupHit;
+    }
+
+    function buildScoreBadgeHtml(item) {
+      const sc = getScore(item);
+      const cls = sc >= 70 ? "tag-score high" : "tag-score";
+      return `<span class="${cls}">${sc}分</span>`;
+    }
+
+    function buildPatternBadgesHtml(item) {
+      const badges = [];
+      if (isDoubleResonance(item)) {
+        badges.push(`<span class="tag-resonance">⚡ 雙重共振</span>`);
+      } else if (getRadarMatch(item)) {
+        badges.push(`<span class="tag-radar">Radar異動</span>`);
+      }
+      if (isReadyBreakout(item)) badges.push(`<span class="tag-ready">準備爆升</span>`);
+      if (isVcpSetup(item)) badges.push(`<span class="tag-vcp">VCP</span>`);
+      return badges.join("");
+    }
+
+    function formatTurnoverHKD(val) {
+      if (typeof val !== "number" || !Number.isFinite(val)) return "-";
+      if (val >= 1e8) return `${(val / 1e8).toFixed(2)}億`;
+      if (val >= 1e4) return `${Math.round(val / 1e4)}萬`;
+      return `${Math.round(val)}`;
+    }
+
+    function formatScoreAndRs(item) {
+      const sc = getScore(item);
+      const vi = item?.vcp_info || {};
+      const rs20 = vi.rs_20d != null ? `${vi.rs_20d > 0 ? "+" : ""}${vi.rs_20d}%` : "-";
+      const rs60 = vi.rs_60d != null ? `${vi.rs_60d > 0 ? "+" : ""}${vi.rs_60d}%` : "-";
+      const tpl = vi.trend_template_ok ? "多頭趨勢模板成立" : "趨勢整理中";
+      return `${sc} / 100 分 · 相對恒指 RS20: ${rs20} / RS60: ${rs60} · ${tpl}`;
+    }
+
+    function formatRadarStatus(item) {
+      const r = getRadarMatch(item);
+      if (!r) {
+        return `未在 Radar 最新異動名單內（${radarSyncStatus}）`;
+      }
+      const tags = [r.signal, r.tag, r.setup, r.stage, r.headline, r.alert_type]
+        .filter((v) => typeof v === "string" && v.trim())
+        .slice(0, 2)
+        .join(" · ");
+      const resonanceNote = isDoubleResonance(item) ? "【⚡ 雙重共振：均線高分結構 + Radar 異動】" : "【已命中 HK Stock Radar】";
+      return `${resonanceNote}${tags ? " " + tags : ""}`;
+    }
+
+    function formatVcpTiers(item) {
+      const vi = item?.vcp_info || {};
+      if (vi.t1_pct == null) return "-";
+      const piv = vi.dist_pivot_pct != null ? ` · 距25日樞紐高點 ${vi.dist_pivot_pct}%` : "";
+      return `T1: ${vi.t1_pct}% → T2: ${vi.t2_pct}% → T3: ${vi.t3_pct}%${piv}`;
+    }
+
+    function formatSupportsText(item) {
+      const sup = item && item.supports ? item.supports : {};
+      const vals = [sup.s1, sup.s2, sup.s3].filter((v) => typeof v === "number" && Number.isFinite(v));
+      if (!vals.length) return "-";
+      return `S1: ${sup.s1 ?? "-"} / S2: ${sup.s2 ?? "-"} / S3: ${sup.s3 ?? "-"}`;
+    }
+
+    function initSectorFilter(signals = []) {
+      const sel = document.getElementById("sectorFilter");
+      if (!sel) return;
+
+      const prevVal = sel.value;
+      const counts = {};
+      for (const s of signals) {
+        const sec = getSectorLabel(s);
+        counts[sec] = (counts[sec] || 0) + 1;
+      }
+
+      const extraSectors = Object.keys(counts).filter((k) => !SECTORS_33.includes(k));
+      const orderedSectors = [...SECTORS_33, ...extraSectors];
+
+      sel.innerHTML = `<option value="">全部板塊 (${signals.length})</option>`;
+      for (const sec of orderedSectors) {
+        const n = counts[sec] || 0;
+        const opt = document.createElement("option");
+        opt.value = sec;
+        opt.textContent = n > 0 ? `${sec} (${n})` : sec;
+        sel.appendChild(opt);
+      }
+
+      if (prevVal && [...sel.options].some((o) => o.value === prevVal)) {
+        sel.value = prevVal;
+      }
+    }
+
+    function initStageFilter(signals = []) {
+      const sel = document.getElementById("stageFilter");
+      if (!sel) return;
+      const prevVal = sel.value;
+      const stages = [...new Set(signals.map((s) => s.stage).filter(Boolean))];
+      sel.innerHTML = `<option value="">全部階段</option>`;
+      for (const st of stages) {
+        const opt = document.createElement("option");
+        opt.value = st;
+        opt.textContent = st;
+        sel.appendChild(opt);
+      }
+      if (prevVal && [...sel.options].some((o) => o.value === prevVal)) {
+        sel.value = prevVal;
+      }
+    }
+
+    function updatePatternFilterCounts(signals = []) {
+      const sel = document.getElementById("patternFilter");
+      if (!sel) return;
+      const anyCnt = signals.filter((x) => isReadyBreakout(x) || isVcpSetup(x)).length;
+      const readyCnt = signals.filter(isReadyBreakout).length;
+      const vcpCnt = signals.filter(isVcpSetup).length;
+      const bothCnt = signals.filter((x) => isReadyBreakout(x) && isVcpSetup(x)).length;
+      sel.options[0].textContent = `全部形態`;
+      sel.options[1].textContent = `準備爆升 或 VCP (${anyCnt})`;
+      sel.options[2].textContent = `準備爆升 (${readyCnt})`;
+      sel.options[3].textContent = `三段式 VCP (${vcpCnt})`;
+      sel.options[4].textContent = `VCP + 準備爆升 (${bothCnt})`;
+
+      const btn = document.getElementById("sniperQuickBtn");
+      if (btn) {
+        const topCnt = signals.filter(
+          (x) => x.liquid_ok !== false && getScore(x) >= 70 && (isReadyBreakout(x) || isVcpSetup(x))
+        ).length;
+        btn.textContent = sniper70Active
+          ? `✓ 已鎖定精選 (${topCnt}檔) · 按此重設`
+          : `一鍵精選：70分+ 準備爆升/VCP (${topCnt})`;
+      }
+
+      const resBtn = document.getElementById("resonanceQuickBtn");
+      if (resBtn) {
+        const resCnt = signals.filter((x) => x.liquid_ok !== false && isDoubleResonance(x)).length;
+        resBtn.textContent = resonanceOnlyActive
+          ? `✓ 已鎖定共振 (${resCnt}檔)`
+          : `⚡ 雙重共振 (${resCnt})`;
+      }
+    }
+
+    function syncQuickBtnStates() {
+      const btn = document.getElementById("sniperQuickBtn");
+      if (btn) btn.classList.toggle("active", sniper70Active);
+      const resBtn = document.getElementById("resonanceQuickBtn");
+      if (resBtn) resBtn.classList.toggle("active", resonanceOnlyActive);
+      updatePatternFilterCounts(allSignals);
+    }
+
+    function toggleSniperQuickFilter() {
+      sniper70Active = !sniper70Active;
+      if (sniper70Active) resonanceOnlyActive = false;
+      const patternSel = document.getElementById("patternFilter");
+      const stageSel = document.getElementById("stageFilter");
+      const sectorSel = document.getElementById("sectorFilter");
+      const searchInp = document.getElementById("searchInput");
+      const liquidChk = document.getElementById("liquidOnlyChk");
+
+      if (sniper70Active) {
+        if (searchInp) searchInp.value = "";
+        if (sectorSel) sectorSel.value = "";
+        if (stageSel) stageSel.value = "";
+        if (patternSel) patternSel.value = "ANY_SETUP";
+        if (liquidChk) liquidChk.checked = true;
+      } else {
+        if (patternSel) patternSel.value = "";
+      }
+      syncQuickBtnStates();
+      renderList();
+    }
+
+    function toggleResonanceQuickFilter() {
+      resonanceOnlyActive = !resonanceOnlyActive;
+      if (resonanceOnlyActive) sniper70Active = false;
+      const patternSel = document.getElementById("patternFilter");
+      const stageSel = document.getElementById("stageFilter");
+      const sectorSel = document.getElementById("sectorFilter");
+      const searchInp = document.getElementById("searchInput");
+      const liquidChk = document.getElementById("liquidOnlyChk");
+
+      if (resonanceOnlyActive) {
+        if (searchInp) searchInp.value = "";
+        if (sectorSel) sectorSel.value = "";
+        if (stageSel) stageSel.value = "";
+        if (patternSel) patternSel.value = "ANY_SETUP";
+        if (liquidChk) liquidChk.checked = true;
+      } else {
+        if (patternSel) patternSel.value = "";
+      }
+      syncQuickBtnStates();
+      renderList();
+    }
+
+    function getSelectedSector() {
+      const sel = document.getElementById("sectorFilter");
+      return sel ? sel.value : "";
+    }
+
+    function matchSectorFilter(item) {
+      const selected = getSelectedSector();
+      if (!selected) return true;
+      return getSectorLabel(item) === selected;
+    }
+
+    function formatFlowText(item, full = false) {
+      const flow = item && item.flow ? item.flow : {};
+      const ratioTxt = flow.vol_ratio != null ? `量比 ${flow.vol_ratio}x` : "量比 -";
+      const tagTxt = flow.flow_tag || "量能平穩/觀望";
+      if (!full) return `${ratioTxt} · ${tagTxt}`;
+      const dryTxt = flow.vol_dry_ratio != null ? ` · 3日/50日縮量比 ${flow.vol_dry_ratio}x` : "";
+      const toTxt = flow.avg_turnover_20d != null ? ` · 20日均成交 ${formatTurnoverHKD(flow.avg_turnover_20d)}` : "";
+      return `${ratioTxt}${dryTxt} · ${tagTxt}${toTxt}`;
+    }
+
+    function renderSectorStats() {
+      const tbody = document.getElementById("sectorStatTbody");
+      if (!tbody) return;
+
+      const liquidOnly = Boolean(document.getElementById("liquidOnlyChk")?.checked);
+      const basePool = liquidOnly ? allSignals.filter((x) => x.liquid_ok !== false) : allSignals;
+
+      const map = new Map();
+      for (const item of basePool) {
+        const sec = getSectorLabel(item);
+        if (!map.has(sec)) {
+          map.set(sec, {
+            sector: sec,
+            total: 0,
+            resonance: 0,
+            high70: 0,
+            ready: 0,
+            vcp: 0,
+            scoreSum: 0,
+            rs20Sum: 0,
+            rs20Cnt: 0,
+          });
+        }
+        const st = map.get(sec);
+        const sc = getScore(item);
+        const isR = isReadyBreakout(item);
+        const isV = isVcpSetup(item);
+        const isRes = isDoubleResonance(item);
+        const rs20 = item?.vcp_info?.rs_20d;
+
+        st.total += 1;
+        if (isRes) st.resonance += 1;
+        if (sc >= 70) st.high70 += 1;
+        if (isR) st.ready += 1;
+        if (isV) st.vcp += 1;
+        st.scoreSum += sc;
+        if (typeof rs20 === "number" && Number.isFinite(rs20)) {
+          st.rs20Sum += rs20;
+          st.rs20Cnt += 1;
+        }
+      }
+
+      const rows = [...map.values()].map((st) => ({
+        ...st,
+        setupTotal: st.ready + st.vcp,
+        avgScore: st.total > 0 ? +(st.scoreSum / st.total).toFixed(1) : 0,
+        avgRs20: st.rs20Cnt > 0 ? +(st.rs20Sum / st.rs20Cnt).toFixed(2) : null,
+      }));
+
+      const sortBy = document.getElementById("sectorSortSel")?.value || "SETUP";
+      rows.sort((a, b) => {
+        if (sortBy === "RESONANCE") return (b.resonance - a.resonance) || (b.setupTotal - a.setupTotal) || (b.avgScore - a.avgScore);
+        if (sortBy === "HIGH70") return (b.high70 - a.high70) || (b.avgScore - a.avgScore) || (b.total - a.total);
+        if (sortBy === "AVG_SCORE") return (b.avgScore - a.avgScore) || (b.setupTotal - a.setupTotal) || (b.total - a.total);
+        if (sortBy === "RS20") return ((b.avgRs20 ?? -999) - (a.avgRs20 ?? -999)) || (b.avgScore - a.avgScore);
+        return (b.setupTotal - a.setupTotal) || (b.resonance - a.resonance) || (b.high70 - a.high70) || (b.avgScore - a.avgScore);
       });
 
-      if (state.sortMode === "alpha") rows.sort((a, b) => b.alpha - a.alpha);
-      else if (state.sortMode === "rv") rows.sort((a, b) => b.rv - a.rv);
-      else if (state.sortMode === "chg") rows.sort((a, b) => b.chg - a.chg);
-      else if (state.sortMode === "rs") rows.sort((a, b) => b.rsDiff - a.rsDiff);
-
-      const alerts = rows.filter(r => [1, 2, 4, 3].includes(r.st.code));
-
-      let filtered = rows;
-      if (state.filter !== "all") {
-        filtered = filtered.filter(r => String(r.st.code) === state.filter);
+      const activeSec = getSelectedSector();
+      tbody.innerHTML = "";
+      for (const r of rows) {
+        const tr = document.createElement("tr");
+        tr.className = r.sector === activeSec ? "sec-row active-sec" : "sec-row";
+        const rsTxt = r.avgRs20 != null ? `${r.avgRs20 > 0 ? "+" : ""}${r.avgRs20}%` : "-";
+        const rsCls = r.avgRs20 > 0 ? "up" : r.avgRs20 < 0 ? "down" : "flat";
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(r.sector)}</strong></td>
+          <td>${r.total}</td>
+          <td style="color:${r.resonance > 0 ? "#fbbf24" : "#9fb0c3"};font-weight:${r.resonance > 0 ? "700" : "400"};">${r.resonance}</td>
+          <td class="${r.high70 > 0 ? "up" : "flat"}">${r.high70}</td>
+          <td class="${r.ready > 0 ? "up" : "flat"}">${r.ready}</td>
+          <td>${r.vcp}</td>
+          <td>${r.avgScore}</td>
+          <td class="${rsCls}">${rsTxt}</td>
+        `;
+        tr.addEventListener("click", () => {
+          const secSel = document.getElementById("sectorFilter");
+          if (secSel) {
+            secSel.value = secSel.value === r.sector ? "" : r.sector;
+            renderList();
+          }
+        });
+        tbody.appendChild(tr);
       }
-      if (q) {
-        filtered = filtered.filter(r => r.sym.toLowerCase().includes(q) || r.name.toLowerCase().includes(q));
+    }
+
+    function getFilteredSignals() {
+      const q = (document.getElementById("searchInput")?.value || "").trim().toUpperCase();
+      const stageVal = document.getElementById("stageFilter")?.value || "";
+      const patternVal = document.getElementById("patternFilter")?.value || "";
+      const liquidOnly = Boolean(document.getElementById("liquidOnlyChk")?.checked);
+
+      const list = allSignals.filter((item) => {
+        if (liquidOnly && item.liquid_ok === false) return false;
+        if (sniper70Active && getScore(item) < 70) return false;
+        if (resonanceOnlyActive && !isDoubleResonance(item)) return false;
+        if (!matchSectorFilter(item)) return false;
+        if (stageVal && item.stage !== stageVal) return false;
+        if (patternVal === "ANY_SETUP" && !(isReadyBreakout(item) || isVcpSetup(item))) return false;
+        if (patternVal === "READY" && !isReadyBreakout(item)) return false;
+        if (patternVal === "VCP" && !isVcpSetup(item)) return false;
+        if (patternVal === "BOTH" && !(isReadyBreakout(item) && isVcpSetup(item))) return false;
+        if (q) {
+          const extraTags = `${isDoubleResonance(item) ? "雙重共振" : ""} ${getRadarMatch(item) ? "RADAR" : ""} ${isReadyBreakout(item) ? "準備爆升" : ""} ${isVcpSetup(item) ? "VCP" : ""}`;
+          const hay = `${item.symbol || ""} ${item.name || ""} ${getSectorLabel(item)} ${getStageCodeLabel(item)} ${extraTags}`.toUpperCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      // 雙重共振優先，其次按 Sniper Score 由高至低
+      list.sort((a, b) => (Number(isDoubleResonance(b)) - Number(isDoubleResonance(a))) || (getScore(b) - getScore(a)));
+      return list;
+    }
+
+    function renderList() {
+      renderSectorStats();
+      const listEl = document.getElementById("stockList");
+      const filtered = getFilteredSignals();
+      listEl.innerHTML = "";
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div style="padding:14px;color:#9fb0c3;font-size:13px;">沒有符合條件嘅股票（可點擊快捷按鈕重設，或取消勾選「日均成交 ≥ 2000萬」）</div>`;
+        return;
       }
 
-      const visible = filtered.slice(0, state.limit);
-      document.getElementById("countLabel").textContent = `顯示 ${visible.length} / 符合 ${filtered.length} / 總計 ${rows.length} 檔`;
-      document.getElementById("alertCount").textContent = `${alerts.length} 則`;
+      if (!selectedSymbol || !filtered.some((x) => x.symbol === selectedSymbol)) {
+        selectedSymbol = filtered[0].symbol;
+      }
 
-      const benchRowHtml = `
-        <tr class="bench-row">
-          <td style="color:var(--gold)">
-            <a class="tv-link" href="${tvUrl("HSI")}" target="_blank" rel="noopener noreferrer" title="在 TradingView 開啟恒生指數">
-              <span class="bench-title">基準: 恒指 (HSI) ↗</span>
-            </a>
-          </td>
-          <td style="color:var(--gold)">${Math.round(bench.price)}</td>
-          <td><span class="cell-pill" style="background:${chgBg(bench.chg)}">${fmtPct(bench.chg)}</span></td>
-          <td style="color:var(--muted)">-</td>
-          <td style="color:var(--muted)">0.00%</td>
-          <td><span class="cell-pill" style="background:${rsBg(bench.roc, 5, 1)}">${fmtPct(bench.roc, 1)}</span></td>
-          <td style="color:var(--muted)">-</td>
-          <td style="color:var(--muted)">-</td>
-          <td style="color:var(--gold)">${bench.chg < -0.5 ? "📉 大盤偏弱 (尋求抗跌股)" : "📊 大盤正常 / 偏強"}</td>
-        </tr>
+      for (const item of filtered) {
+        const chg = Number(item.chg_pct ?? 0);
+        const chgClass = chg > 0 ? "up" : chg < 0 ? "down" : "flat";
+        const chgSign = chg > 0 ? "+" : "";
+        const activeClass = item.symbol === selectedSymbol ? "card active" : "card";
+        const codeTag = getStageCodeLabel(item);
+        const scoreBadge = buildScoreBadgeHtml(item);
+        const patternBadges = buildPatternBadgesHtml(item);
+        const radarUrl = buildRadarStockUrl(item.symbol);
+
+        const div = document.createElement("div");
+        div.className = activeClass;
+        div.innerHTML = `
+          <div class="card-top">
+            <span>${escapeHtml(item.symbol)} · ${escapeHtml(item.name || "")}</span>
+            <span class="${chgClass}">${item.close ?? "-"} (${chgSign}${chg}%)</span>
+          </div>
+          <div class="card-sub">
+            ${scoreBadge}
+            <span class="tag-code">${escapeHtml(codeTag)}</span>
+            ${patternBadges}
+            <span class="tag-sector">${escapeHtml(getSectorLabel(item))}</span>
+            <span class="tag-flow">${escapeHtml(formatFlowText(item, false))}</span>
+            <a class="btn-radar-mini" href="${escapeHtml(radarUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" title="在 HK Stock Radar 查看此股">↗ Radar</a>
+          </div>
+        `;
+        div.addEventListener("click", () => {
+          selectedSymbol = item.symbol;
+          renderList();
+          renderDetail(item);
+        });
+        listEl.appendChild(div);
+      }
+
+      const current = filtered.find((x) => x.symbol === selectedSymbol) || filtered[0];
+      if (current) renderDetail(current);
+    }
+
+    function renderDetail(item) {
+      const codeTag = getStageCodeLabel(item);
+      const scoreBadge = buildScoreBadgeHtml(item);
+      const patternBadges = buildPatternBadgesHtml(item);
+      const radarUrl = buildRadarStockUrl(item.symbol);
+
+      document.getElementById("detailTitle").textContent = `${item.symbol} · ${item.name || ""}`;
+      document.getElementById("detailHeadline").textContent = item.headline || item.stage || "";
+      document.getElementById("detailBadges").innerHTML = `
+        ${scoreBadge}
+        <span class="tag-code">${escapeHtml(codeTag)}</span>
+        ${patternBadges}
+        <span class="tag-sector">${escapeHtml(getSectorLabel(item))}</span>
+        <span class="tag-flow">${escapeHtml(item.stage || "")}</span>
+        <a class="btn-link" href="${escapeHtml(radarUrl)}" target="_blank" rel="noopener">在 HK Stock Radar 查看 ↗</a>
       `;
 
-      document.getElementById("tableBody").innerHTML = benchRowHtml + visible.map(r => `
-        <tr>
-          <td>
-            <a class="tv-link" href="${tvUrl(r.sym)}" target="_blank" rel="noopener noreferrer" title="在 TradingView 開啟 ${r.sym} ${r.name}">
-              <span class="sym-code">${r.sym}</span>
-              <span class="sym-name">${r.name}</span>
-            </a>
-          </td>
-          <td>${r.price.toFixed(2)}</td>
-          <td><span class="cell-pill" style="background:${chgBg(r.chg)}">${fmtPct(r.chg)}</span></td>
-          <td><span class="cell-pill" style="background:${chgBg(r.op)}">${fmtPct(r.op)}</span></td>
-          <td><span class="cell-pill" style="background:${rsBg(r.alpha, 3, 1)}">${fmtPct(r.alpha)}</span></td>
-          <td><span class="cell-pill" style="background:${rsBg(r.rsDiff, 10, 3)}">${fmtPct(r.rsDiff, 1)}</span></td>
-          <td><span class="cell-pill" style="background:${rvatBg(r.rv, th)}">${r.rv.toFixed(2)}x</span></td>
-          <td><span class="cell-pill" style="background:${r.cp >= 75 ? "rgba(38,166,154,0.65)" : "rgba(55,71,79,0.5)"}">${Math.round(r.cp)}%</span></td>
-          <td><span class="status-pill" style="background:${r.st.bg}">${r.st.txt}</span></td>
-        </tr>
-      `).join("");
+      const ps = item.panel_stats || {};
+      document.getElementById("panelSector").textContent = getSectorLabel(item);
+      document.getElementById("panelDate").textContent = ps.time || "-";
+      document.getElementById("panelClose").textContent = ps.close ?? item.close ?? "-";
+      document.getElementById("panelLifeline").textContent = ps.lifeline ?? item.ema60_1m ?? "-";
+      document.getElementById("panelScoreRs").textContent = formatScoreAndRs(item);
+      document.getElementById("panelRadarStatus").textContent = formatRadarStatus(item);
+      document.getElementById("panelVcpTiers").textContent = formatVcpTiers(item);
+      document.getElementById("panelSupports").textContent = formatSupportsText(item);
+      document.getElementById("panelLongBand").textContent = ps.long_band || "-";
+      document.getElementById("panelFlow").textContent = formatFlowText(item, true);
 
-      const topAlerts = alerts.slice(0, 50);
-      document.getElementById("alertList").innerHTML = topAlerts.length
-        ? topAlerts.map(a => `
-            <div class="alert-item">
-              <div class="top">
-                <a class="tv-link" href="${tvUrl(a.sym)}" target="_blank" rel="noopener noreferrer">
-                  <span class="sym-code">${a.sym} ${a.name} ↗</span>
-                </a>
-                <span>${a.price.toFixed(2)}</span>
-              </div>
-              <div style="margin-bottom:4px;"><span class="status-pill" style="background:${a.st.bg}">${a.st.txt}</span></div>
-              <div style="color:var(--muted)">日漲跌 ${fmtPct(a.chg)} ｜ α ${fmtPct(a.alpha)} ｜ RVAT ${a.rv.toFixed(2)}x</div>
-            </div>
-          `).join("")
-        : `<div class="alert-empty">目前暫無強勢突破、抗跌或派發快訊</div>`;
+      drawChart(item.candles || [], item.supports || {}, item);
     }
 
-    async function loadRealData() {
-      try {
-        const res = await fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const json = await res.json();
-        if (!json || !Array.isArray(json.stocks) || !json.bench) throw new Error("Invalid format");
-        state.data = json;
-        state.isLive = true;
-      } catch (err) {
-        console.warn("Using mock data:", err);
-        state.data = MOCK_DATA;
-        state.isLive = false;
+    function drawTriangleUp(ctx, cx, cy, size, color) {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - size);
+      ctx.lineTo(cx - size * 0.85, cy + size * 0.75);
+      ctx.lineTo(cx + size * 0.85, cy + size * 0.75);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCircleMarker(ctx, cx, cy, radius, color) {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawChart(candles, supports = {}, item = {}) {
+      const canvas = document.getElementById("priceCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (!candles.length) {
+        ctx.fillStyle = "#9fb0c3";
+        ctx.font = "14px sans-serif";
+        ctx.fillText("暫無歷史 K 線資料", 24, 40);
+        return;
       }
-      render();
+
+      const supVals = [supports.s1, supports.s2, supports.s3].filter((v) => typeof v === "number" && Number.isFinite(v));
+      const prices = candles.flatMap((c) => [c.low, c.high, c.ema20, c.ema60].filter((v) => typeof v === "number" && Number.isFinite(v)));
+      const allVals = [...prices, ...supVals];
+      const minP = Math.min(...allVals);
+      const maxP = Math.max(...allVals);
+      const spanP = Math.max(maxP - minP, 1e-6);
+
+      const padL = 16, padR = 82, padT = 16, padB = 28;
+      const plotW = canvas.width - padL - padR;
+      const plotH = canvas.height - padT - padB;
+      const stepX = plotW / candles.length;
+      const yOf = (p) => padT + (1 - (p - minP) / spanP) * plotH;
+
+      const drawSupportLine = (val, label, stroke) => {
+        if (typeof val !== "number" || !Number.isFinite(val)) return;
+        const y = yOf(val);
+        ctx.save();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = stroke;
+        ctx.font = "11px sans-serif";
+        ctx.fillText(`${label} ${val}`, padL + plotW + 6, y + 4);
+        ctx.restore();
+      };
+
+      drawSupportLine(supports.s1, "S1", "#34d399");
+      drawSupportLine(supports.s2, "S2", "#fbbf24");
+      drawSupportLine(supports.s3, "S3", "#f87171");
+
+      candles.forEach((c, i) => {
+        const x = padL + i * stepX + stepX * 0.5;
+        const isUp = (c.close ?? 0) >= (c.open ?? 0);
+        const color = isUp ? "#22c55e" : "#ef4444";
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, yOf(c.high));
+        ctx.lineTo(x, yOf(c.low));
+        ctx.stroke();
+
+        const top = yOf(Math.max(c.open, c.close));
+        const bot = yOf(Math.min(c.open, c.close));
+        const bodyH = Math.max(bot - top, 2);
+        const bodyW = Math.max(stepX * 0.58, 2);
+        ctx.fillStyle = color;
+        ctx.fillRect(x - bodyW * 0.5, top, bodyW, bodyH);
+      });
+
+      const drawLine = (key, stroke) => {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        let started = false;
+        candles.forEach((c, i) => {
+          const v = c[key];
+          if (typeof v !== "number" || !Number.isFinite(v)) return;
+          const x = padL + i * stepX + stepX * 0.5;
+          const y = yOf(v);
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+
+      drawLine("ema20", "#38bdf8");
+      drawLine("ema60", "#f59e0b");
+
+      const code = getStageCodeLabel(item);
+      const lastIdx = candles.length - 1;
+      const lastC = candles[lastIdx];
+      const lx = padL + lastIdx * stepX + stepX * 0.5;
+      const ly = Math.min(yOf(lastC.low) + 12, padT + plotH + 10);
+
+      if (code === "S2") {
+        drawTriangleUp(ctx, lx, ly, 5.5, "#00C853");
+        ctx.fillStyle = "#00C853";
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("S2", lx, ly + 13);
+      } else if (code === "S3") {
+        drawCircleMarker(ctx, lx, ly, 4.5, "#FF9100");
+        ctx.fillStyle = "#FF9100";
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("S3", lx, ly + 13);
+      }
+      ctx.textAlign = "left";
     }
 
-    document.getElementById("refreshBtn").addEventListener("click", loadRealData);
-    document.getElementById("searchInput").addEventListener("input", (e) => {
-      state.search = e.target.value;
-      render();
+    async function fetchRadarSignals() {
+      radarMap.clear();
+      for (const base of RADAR_DATA_CANDIDATES) {
+        try {
+          const res = await fetch(`${base}?t=${Date.now()}`, { cache: "no-store" });
+          if (!res.ok) continue;
+          const data = await res.json();
+          const arr = Array.isArray(data)
+            ? data
+            : Array.isArray(data.signals)
+              ? data.signals
+              : Array.isArray(data.alerts)
+                ? data.alerts
+                : Array.isArray(data.items)
+                  ? data.items
+                  : [];
+          if (arr.length) {
+            for (const row of arr) {
+              const rawSym = row.symbol || row.code || row.ticker || "";
+              const sym5 = normalizeSymbol5d(rawSym);
+              if (sym5) radarMap.set(sym5, row);
+            }
+            radarSyncStatus = `已同步 Radar (${radarMap.size} 檔)`;
+            return;
+          }
+        } catch (_) {
+          // 繼續嘗試下一個候選路徑
+        }
+      }
+      radarSyncStatus = "Radar 數據獨立運行（可點按鈕直達查看）";
+    }
+
+    function applyUrlDeepLink() {
+      const params = new URLSearchParams(window.location.search);
+      const qParam = params.get("symbol") || params.get("q") || "";
+      if (qParam) {
+        const sym5 = normalizeSymbol5d(qParam);
+        const searchInp = document.getElementById("searchInput");
+        const liquidChk = document.getElementById("liquidOnlyChk");
+        if (liquidChk) liquidChk.checked = false;
+        if (searchInp) searchInp.value = sym5 || qParam;
+        selectedSymbol = sym5 || null;
+      }
+    }
+
+    async function copyReviewSummary() {
+      const filtered = getFilteredSignals().slice(0, 15);
+      if (!filtered.length) {
+        alert("目前篩選條件下無股票可匯出");
+        return;
+      }
+      const lines = [
+        `【港股通多均線 × HK Stock Radar 盤後複盤清單】`,
+        document.getElementById("metaInfo")?.textContent || "",
+        `----------------------------------------`,
+      ];
+      filtered.forEach((item, idx) => {
+        const sup = item.supports || {};
+        const vi = item.vcp_info || {};
+        const tags = [
+          isDoubleResonance(item) ? "⚡雙重共振" : (getRadarMatch(item) ? "Radar異動" : ""),
+          isReadyBreakout(item) ? "準備爆升" : "",
+          isVcpSetup(item) ? "VCP" : "",
+        ].filter(Boolean).join("+");
+        lines.push(
+          `${idx + 1}. ${item.symbol} ${item.name} [${getSectorLabel(item)}] | ${getScore(item)}分 ${tags ? "(" + tags + ")" : ""} | 收:${item.close} | RS20:${vi.rs_20d ?? "-"}% | 支撐 S1:${sup.s1 ?? "-"}/S2:${sup.s2 ?? "-"}/S3:${sup.s3 ?? "-"}`
+        );
+      });
+      const text = lines.join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        const btn = document.getElementById("copySummaryBtn");
+        if (btn) {
+          const orig = btn.textContent;
+          btn.textContent = `✓ 已複製 (${filtered.length}檔)`;
+          setTimeout(() => { btn.textContent = orig; }, 2000);
+        }
+      } catch (_) {
+        prompt("請手動複製以下複盤清單：", text);
+      }
+    }
+
+    async function loadSignals() {
+      try {
+        await fetchRadarSignals();
+        const res = await fetch(`data/signals.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        allSignals = Array.isArray(data.signals) ? data.signals : [];
+        const hsi = data.hsi_benchmark || {};
+        const hsiTxt = hsi.ret20 != null ? ` | 恒指20日 ${hsi.ret20 > 0 ? "+" : ""}${hsi.ret20}%` : "";
+        document.getElementById("metaInfo").textContent =
+          `更新時間：${data.updated_at || "-"} | 掃描 ${data.total_scanned ?? "-"} 檔 · 命中 ${data.matched_count ?? allSignals.length} 檔${hsiTxt} | ${radarSyncStatus}`;
+        initSectorFilter(allSignals);
+        initStageFilter(allSignals);
+        syncQuickBtnStates();
+        applyUrlDeepLink();
+        renderList();
+      } catch (err) {
+        document.getElementById("metaInfo").textContent = `讀取 signals.json 失敗（${err.message}）—— 請先用本地伺服器或 GitHub Pages 開啟`;
+      }
+    }
+
+    document.getElementById("sniperQuickBtn").addEventListener("click", toggleSniperQuickFilter);
+    document.getElementById("resonanceQuickBtn").addEventListener("click", toggleResonanceQuickFilter);
+    document.getElementById("sectorFilter").addEventListener("change", renderList);
+    document.getElementById("stageFilter").addEventListener("change", renderList);
+    document.getElementById("patternFilter").addEventListener("change", () => {
+      if ((sniper70Active || resonanceOnlyActive) && document.getElementById("patternFilter").value !== "ANY_SETUP") {
+        sniper70Active = false;
+        resonanceOnlyActive = false;
+        syncQuickBtnStates();
+      }
+      renderList();
     });
-    document.getElementById("sortMode").addEventListener("change", (e) => {
-      state.sortMode = e.target.value;
-      render();
-    });
-    document.getElementById("limitSelect").addEventListener("change", (e) => {
-      state.limit = parseInt(e.target.value, 10);
-      render();
-    });
-    document.getElementById("rvatSlider").addEventListener("input", (e) => {
-      state.rvatThresh = parseFloat(e.target.value);
-      document.getElementById("rvatVal").textContent = state.rvatThresh.toFixed(1) + "x";
-      render();
-    });
-    document.getElementById("filterChips").addEventListener("click", (e) => {
-      if (!e.target.classList.contains("chip")) return;
-      document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
-      e.target.classList.add("active");
-      state.filter = e.target.dataset.filter;
-      render();
+    document.getElementById("liquidOnlyChk").addEventListener("change", renderList);
+    document.getElementById("searchInput").addEventListener("input", renderList);
+    document.getElementById("reloadBtn").addEventListener("click", loadSignals);
+    document.getElementById("copySummaryBtn").addEventListener("click", copyReviewSummary);
+    document.getElementById("sectorSortSel").addEventListener("change", renderSectorStats);
+    document.getElementById("toggleSectorStatBtn").addEventListener("click", () => {
+      const body = document.getElementById("sectorStatBody");
+      const btn = document.getElementById("toggleSectorStatBtn");
+      if (!body || !btn) return;
+      const hidden = body.style.display === "none";
+      body.style.display = hidden ? "" : "none";
+      btn.textContent = hidden ? "收合統計" : "展開統計";
     });
 
-    loadRealData();
+    loadSignals();
   </script>
 </body>
 </html>
