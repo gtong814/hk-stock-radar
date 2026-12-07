@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>港股通多均線結構看板（Sniper 精準版 × HK Stock Radar 協同）</title>
+  <title>港股通多均線結構看板（Sniper 精準版 × HK Stock Radar Pro 協同）</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -326,7 +326,7 @@
 <body>
   <div class="topbar">
     <div class="title-wrap">
-      <h1>港股通多均線結構看板（Sniper × HK Stock Radar 協同）</h1>
+      <h1>港股通多均線結構看板（Sniper × HK Stock Radar Pro 協同）</h1>
       <div class="meta-info" id="metaInfo">載入中...</div>
     </div>
     <div class="toolbar">
@@ -354,7 +354,7 @@
         <input id="liquidOnlyChk" type="checkbox" checked />
         <span>日均成交 ≥ 2000萬</span>
       </label>
-      <a class="btn-link" href="https://gtong814.github.io/hk-stock-radar/" target="_blank" rel="noopener">開啟 HK Stock Radar ↗</a>
+      <a class="btn-link" href="https://gtong814.github.io/hk-stock-radar/" target="_blank" rel="noopener">開啟 Radar Pro ↗</a>
       <button id="copySummaryBtn" type="button" title="將當前篩選結果整理成盤後複盤文字清單並複製到剪貼簿">複製複盤清單</button>
       <button id="reloadBtn" type="button">重新讀取</button>
     </div>
@@ -379,7 +379,7 @@
         <div><strong>板塊：</strong><span id="panelSector">-</span></div>
         <div><strong>日期：</strong><span id="panelDate">-</span> <strong>收市：</strong><span id="panelClose">-</span> <strong>EMA60：</strong><span id="panelLifeline">-</span></div>
         <div><strong>Sniper 評分與 RS：</strong><span id="panelScoreRs">-</span></div>
-        <div><strong>Radar 雷達協同狀態：</strong><span id="panelRadarStatus">-</span></div>
+        <div><strong>Radar 熱力雷達（RVAT / α / RS20D）：</strong><span id="panelRadarStatus">-</span></div>
         <div><strong>三段式 VCP（T1 → T2 → T3）：</strong><span id="panelVcpTiers">-</span></div>
         <div><strong>支撐位（S1 / S2 / S3）：</strong><span id="panelSupports">-</span></div>
         <div><strong>長線帶（EMA576/676）：</strong><span id="panelLongBand">-</span></div>
@@ -424,9 +424,9 @@
   <script>
     const RADAR_BASE_URL = "https://gtong814.github.io/hk-stock-radar/";
     const RADAR_DATA_CANDIDATES = [
+      "https://gtong814.github.io/hk-stock-radar/data/data.json",
       "https://gtong814.github.io/hk-stock-radar/data/signals.json",
-      "https://gtong814.github.io/hk-stock-radar/data/radar.json",
-      "https://gtong814.github.io/hk-stock-radar/signals.json"
+      "https://gtong814.github.io/hk-stock-radar/data/radar.json"
     ];
 
     const SECTORS_33 = [
@@ -440,7 +440,7 @@
     ];
 
     let allSignals = [];
-    let radarMap = new Map(); // normalized 0xxxx.HK -> radar record
+    let radarMap = new Map();
     let radarSyncStatus = "同步中...";
     let selectedSymbol = null;
     let sniper70Active = false;
@@ -505,6 +505,39 @@
       return sym5 ? radarMap.get(sym5) || null : null;
     }
 
+    function formatPctNum(val) {
+      if (val == null || val === "") return null;
+      const num = Number(val);
+      if (Number.isFinite(num)) {
+        return `${num > 0 ? "+" : ""}${num.toFixed(2)}%`;
+      }
+      return String(val);
+    }
+
+    function formatRvatNum(val) {
+      if (val == null || val === "") return null;
+      const num = Number(val);
+      if (Number.isFinite(num)) {
+        return `${num.toFixed(2)}x`;
+      }
+      return String(val);
+    }
+
+    function formatRadarMetrics(r) {
+      if (!r) return "";
+      const parts = [];
+      const rvat = formatRvatNum(r.rvat ?? r.RVAT ?? r.rvat_x);
+      const alpha = formatPctNum(r.alpha ?? r.intraday_alpha ?? r.day_alpha ?? r["日內α"] ?? r["日內Alpha"]);
+      const rs20 = formatPctNum(r.rs20 ?? r.rs_20d ?? r["RS(20D)"] ?? r["RS20D"]);
+      const tag = r.signal || r.tag || r.status || r.flow_tag || r.setup || "";
+
+      if (rvat) parts.push(`RVAT ${rvat}`);
+      if (alpha) parts.push(`α ${alpha}`);
+      if (rs20) parts.push(`RS20 ${rs20}`);
+      if (tag && typeof tag === "string") parts.push(tag.trim());
+      return parts.join(" · ");
+    }
+
     function isDoubleResonance(item) {
       const radarHit = Boolean(getRadarMatch(item));
       const setupHit = getScore(item) >= 70 && (isReadyBreakout(item) || isVcpSetup(item));
@@ -519,10 +552,12 @@
 
     function buildPatternBadgesHtml(item) {
       const badges = [];
+      const r = getRadarMatch(item);
       if (isDoubleResonance(item)) {
         badges.push(`<span class="tag-resonance">⚡ 雙重共振</span>`);
-      } else if (getRadarMatch(item)) {
-        badges.push(`<span class="tag-radar">Radar異動</span>`);
+      } else if (r) {
+        const rvat = formatRvatNum(r.rvat ?? r.RVAT ?? "");
+        badges.push(`<span class="tag-radar">Radar${rvat ? " " + escapeHtml(rvat) : "異動"}</span>`);
       }
       if (isReadyBreakout(item)) badges.push(`<span class="tag-ready">準備爆升</span>`);
       if (isVcpSetup(item)) badges.push(`<span class="tag-vcp">VCP</span>`);
@@ -548,14 +583,13 @@
     function formatRadarStatus(item) {
       const r = getRadarMatch(item);
       if (!r) {
-        return `未在 Radar 最新異動名單內（${radarSyncStatus}）`;
+        return `未在 Radar 最新榜單內（${radarSyncStatus}）`;
       }
-      const tags = [r.signal, r.tag, r.setup, r.stage, r.headline, r.alert_type]
-        .filter((v) => typeof v === "string" && v.trim())
-        .slice(0, 2)
-        .join(" · ");
-      const resonanceNote = isDoubleResonance(item) ? "【⚡ 雙重共振：均線高分結構 + Radar 異動】" : "【已命中 HK Stock Radar】";
-      return `${resonanceNote}${tags ? " " + tags : ""}`;
+      const metrics = formatRadarMetrics(r);
+      const resonanceNote = isDoubleResonance(item)
+        ? "【⚡ 雙重共振：均線高分結構 + Radar 熱力雷達】"
+        : "【已命中 HK Stock Radar Pro】";
+      return `${resonanceNote}${metrics ? " " + metrics : ""}`;
     }
 
     function formatVcpTiers(item) {
@@ -832,7 +866,6 @@
         return true;
       });
 
-      // 雙重共振優先，其次按 Sniper Score 由高至低
       list.sort((a, b) => (Number(isDoubleResonance(b)) - Number(isDoubleResonance(a))) || (getScore(b) - getScore(a)));
       return list;
     }
@@ -875,7 +908,7 @@
             ${patternBadges}
             <span class="tag-sector">${escapeHtml(getSectorLabel(item))}</span>
             <span class="tag-flow">${escapeHtml(formatFlowText(item, false))}</span>
-            <a class="btn-radar-mini" href="${escapeHtml(radarUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" title="在 HK Stock Radar 查看此股">↗ Radar</a>
+            <a class="btn-radar-mini" href="${escapeHtml(radarUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation();" title="在 HK Stock Radar Pro 查看此股">↗ Radar</a>
           </div>
         `;
         div.addEventListener("click", () => {
@@ -904,7 +937,7 @@
         ${patternBadges}
         <span class="tag-sector">${escapeHtml(getSectorLabel(item))}</span>
         <span class="tag-flow">${escapeHtml(item.stage || "")}</span>
-        <a class="btn-link" href="${escapeHtml(radarUrl)}" target="_blank" rel="noopener">在 HK Stock Radar 查看 ↗</a>
+        <a class="btn-link" href="${escapeHtml(radarUrl)}" target="_blank" rel="noopener">在 Radar Pro 查看 ↗</a>
       `;
 
       const ps = item.panel_stats || {};
@@ -1060,25 +1093,26 @@
           const data = await res.json();
           const arr = Array.isArray(data)
             ? data
-            : Array.isArray(data.signals)
-              ? data.signals
-              : Array.isArray(data.alerts)
-                ? data.alerts
-                : Array.isArray(data.items)
-                  ? data.items
-                  : [];
+            : Array.isArray(data.items)
+              ? data.items
+              : Array.isArray(data.signals)
+                ? data.signals
+                : Array.isArray(data.rows)
+                  ? data.rows
+                  : Array.isArray(data.alerts)
+                    ? data.alerts
+                    : [];
           if (arr.length) {
             for (const row of arr) {
-              const rawSym = row.symbol || row.code || row.ticker || "";
+              const rawSym = row.code || row.symbol || row.ticker || row["港股代號"] || "";
               const sym5 = normalizeSymbol5d(rawSym);
               if (sym5) radarMap.set(sym5, row);
             }
-            radarSyncStatus = `已同步 Radar (${radarMap.size} 檔)`;
+            const upAt = data.updated_at ? ` · ${data.updated_at}` : "";
+            radarSyncStatus = `已同步 Radar Pro (${radarMap.size} 檔${upAt})`;
             return;
           }
-        } catch (_) {
-          // 繼續嘗試下一個候選路徑
-        }
+        } catch (_) {}
       }
       radarSyncStatus = "Radar 數據獨立運行（可點按鈕直達查看）";
     }
@@ -1103,20 +1137,22 @@
         return;
       }
       const lines = [
-        `【港股通多均線 × HK Stock Radar 盤後複盤清單】`,
+        `【港股通多均線 × HK Stock Radar Pro 盤後複盤清單】`,
         document.getElementById("metaInfo")?.textContent || "",
         `----------------------------------------`,
       ];
       filtered.forEach((item, idx) => {
         const sup = item.supports || {};
         const vi = item.vcp_info || {};
+        const r = getRadarMatch(item);
+        const rMetric = formatRadarMetrics(r);
         const tags = [
-          isDoubleResonance(item) ? "⚡雙重共振" : (getRadarMatch(item) ? "Radar異動" : ""),
+          isDoubleResonance(item) ? "⚡雙重共振" : (r ? "Radar" : ""),
           isReadyBreakout(item) ? "準備爆升" : "",
           isVcpSetup(item) ? "VCP" : "",
         ].filter(Boolean).join("+");
         lines.push(
-          `${idx + 1}. ${item.symbol} ${item.name} [${getSectorLabel(item)}] | ${getScore(item)}分 ${tags ? "(" + tags + ")" : ""} | 收:${item.close} | RS20:${vi.rs_20d ?? "-"}% | 支撐 S1:${sup.s1 ?? "-"}/S2:${sup.s2 ?? "-"}/S3:${sup.s3 ?? "-"}`
+          `${idx + 1}. ${item.symbol} ${item.name} [${getSectorLabel(item)}] | ${getScore(item)}分 ${tags ? "(" + tags + ")" : ""} | 收:${item.close} | RS20:${vi.rs_20d ?? "-"}% | 支撐 S1:${sup.s1 ?? "-"}/S2:${sup.s2 ?? "-"}/S3:${sup.s3 ?? "-"}${rMetric ? " | " + rMetric : ""}`
         );
       });
       const text = lines.join("\n");
