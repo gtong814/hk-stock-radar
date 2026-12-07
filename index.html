@@ -423,10 +423,14 @@
 
   <script>
     const RADAR_BASE_URL = "https://gtong814.github.io/hk-stock-radar/";
+    const SIGNALS_CANDIDATES = [
+      "https://gtong814.github.io/hk-stock-radar/signals.json",
+      "data/signals.json",
+      "signals.json"
+    ];
     const RADAR_DATA_CANDIDATES = [
       "https://gtong814.github.io/hk-stock-radar/data.json",
-      "https://gtong814.github.io/hk-stock-radar/data/data.json",
-      "https://gtong814.github.io/hk-stock-radar/data/signals.json"
+      "https://gtong814.github.io/hk-stock-radar/data/data.json"
     ];
 
     const SECTORS_33 = [
@@ -1172,9 +1176,23 @@
     async function loadSignals() {
       try {
         await fetchRadarSignals();
-        const res = await fetch(`data/signals.json?t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        let data = null;
+        let lastErr = "HTTP 404";
+        for (const url of SIGNALS_CANDIDATES) {
+          try {
+            const res = await fetch(`${url}?t=${Date.now()}`, { cache: "no-store" });
+            if (!res.ok) {
+              lastErr = `HTTP ${res.status}`;
+              continue;
+            }
+            data = await res.json();
+            break;
+          } catch (e) {
+            lastErr = e.message;
+          }
+        }
+        if (!data) throw new Error(lastErr);
+
         allSignals = Array.isArray(data.signals) ? data.signals : [];
         const hsi = data.hsi_benchmark || {};
         const hsiTxt = hsi.ret20 != null ? ` | 恒指20日 ${hsi.ret20 > 0 ? "+" : ""}${hsi.ret20}%` : "";
