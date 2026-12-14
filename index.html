@@ -1237,5 +1237,198 @@
 
     loadSignals();
   </script>
+<!-- ====== 一鍵匯出 CSV 功能模組 (貼在 </body> 前) ====== -->
+<script>
+(function () {
+  function initCsvExportButton() {
+    if (document.getElementById("btn-export-csv")) return;
+
+    // 尋找頂部工具列「重新讀取」按鈕，將「匯出 CSV」放在旁邊
+    const buttons = Array.from(document.querySelectorAll("button"));
+    const reloadBtn = buttons.find(b => b.textContent && b.textContent.includes("重新讀取"));
+
+    const csvBtn = document.createElement("button");
+    csvBtn.id = "btn-export-csv";
+    csvBtn.type = "button";
+    csvBtn.textContent = "📥 匯出 CSV";
+    csvBtn.title = "匯出目前篩選結果為 Excel 可讀的 CSV 檔案";
+    csvBtn.style.cssText = [
+      "background: linear-gradient(135deg, #0ea5e9, #0284c7)",
+      "color: #ffffff",
+      "border: 1px solid rgba(56, 189, 248, 0.45)",
+      "border-radius: 8px",
+      "padding: 8px 14px",
+      "font-size: 13px",
+      "font-weight: 600",
+      "cursor: pointer",
+      "margin-left: 8px",
+      "display: inline-flex",
+      "align-items: center",
+      "gap: 4px",
+      "transition: opacity 0.2s ease"
+    ].join(";");
+
+    csvBtn.onmouseenter = () => (csvBtn.style.opacity = "0.88");
+    csvBtn.onmouseleave = () => (csvBtn.style.opacity = "1");
+    csvBtn.onclick = handleExportCsv;
+
+    if (reloadBtn && reloadBtn.parentElement) {
+      reloadBtn.parentElement.insertBefore(csvBtn, reloadBtn.nextSibling);
+    } else {
+      csvBtn.style.position = "fixed";
+      csvBtn.style.top = "14px";
+      csvBtn.style.right = "14px";
+      csvBtn.style.zIndex = "9999";
+      document.body.appendChild(csvBtn);
+    }
+  }
+
+  function escapeCsvCell(val) {
+    if (val === null || val === undefined) return "";
+    const str = Array.isArray(val) ? val.join(", ") : String(val);
+    if (/[",\r\n]/.test(str)) {
+      return '"' + str.replace(/"/g, '""') + '"';
+    }
+    return str;
+  }
+
+  async function handleExportCsv() {
+    const btn = document.getElementById("btn-export-csv");
+    const oldText = btn ? btn.textContent : "";
+    if (btn) btn.textContent = "⏳ 匯出中...";
+
+    try {
+      // 1. 讀取最新 signals.json
+      const res = await fetch("./signals.json?t=" + Date.now());
+      if (!res.ok) throw new Error("無法讀取 signals.json (" + res.status + ")");
+      const json = await res.json();
+      const allSignals = Array.isArray(json) ? json : (json.signals || []);
+      const updatedAt = json.updated_at || new Date().toLocaleString("zh-HK");
+
+      // 2. 偵測左側目前畫面上顯示的股票順序與「雙重共振」狀態
+      const visibleMap = new Map();
+      const tickerRegex = /\b(\d{5}\.HK)\b/;
+      document.querySelectorAll("div, li, article, section").forEach(el => {
+        if (el.children.length > 0 && el.children.length <= 8) {
+          const txt = el.innerText || "";
+          const m = txt.match(tickerRegex);
+          if (m && txt.includes("分") && txt.length < 300) {
+            const code = m[1];
+            if (!visibleMap.has(code)) {
+              visibleMap.set(code, {
+                order: visibleMap.size,
+                hasResonance: txt.includes("雙重共振")
+              });
+            }
+          }
+        }
+      });
+
+      // 若畫面有套用篩選，按畫面篩選名單與順序匯出；否則匯出全部
+      let targetList = allSignals;
+      if (visibleMap.size > 0 && visibleMap.size < allSignals.length) {
+        targetList = allSignals
+          .filter(item => {
+            const code = item.ticker || item.code || item.symbol || "";
+            return visibleMap.has(code);
+          })
+          .sort((a, b) => {
+            const ca = a.ticker || a.code || a.symbol || "";
+            const cb = b.ticker || b.code || b.symbol || "";
+            return visibleMap.get(ca).order - visibleMap.get(cb).order;
+          });
+      }
+
+      if (!targetList.length) {
+        alert("目前沒有可匯出的股票數據。");
+        return;
+      }
+
+      // 3. 組合 CSV 欄位
+      const headers = [
+        "更新時間_HKT",
+        "股票代號",
+        "股票名稱",
+        "所屬板塊",
+        "Sniper評分",
+        "趨勢階段",
+        "雙重共振",
+        "形態標籤",
+        "現價_HKD",
+        "升跌幅_%",
+        "量比",
+        "RS20_%",
+        "RS60_%",
+        "距25日高_%",
+        "S1短線支撐",
+        "S2波段支撐",
+        "S3_EMA60生命線",
+        "技術摘要"
+      ];
+
+      const rows = targetList.map(s => {
+        const code = s.ticker || s.code || s.symbol || "";
+        const domInfo = visibleMap.get(code);
+        const resonanceText = (domInfo && domInfo.hasResonance) || s.is_resonance || s.resonance
+          ? "雙重共振"
+          : "";
+        const tags = s.tags || s.signals || s.patterns || [];
+
+        return [
+          updatedAt,
+          code,
+          s.name || s.stock_name || "",
+          s.sector || s.industry || "",
+          s.sniper_score ?? s.score ?? "",
+          s.stage || "",
+          resonanceText,
+          Array.isArray(tags) ? tags.join(" / ") : tags,
+          s.close ?? s.price ?? "",
+          s.pct_change ?? s.change_pct ?? "",
+          s.vol_ratio ?? s.volume_ratio ?? "",
+          s.rs20 ?? "",
+          s.rs60 ?? "",
+          s.dist_high ?? "",
+          s.s1 ?? s.support1 ?? "",
+          s.s2 ?? s.support2 ?? "",
+          s.s3 ?? s.ema60 ?? "",
+          s.reason || s.summary || s.note || ""
+        ].map(escapeCsvCell).join(",");
+      });
+
+      // 4. 加上 UTF-8 BOM (\uFEFF) 避免 Excel 開啟中文亂碼並觸發下載
+      const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\r\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+
+      const pad = n => String(n).padStart(2, "0");
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+      const suffix = visibleMap.size > 0 && visibleMap.size < allSignals.length
+        ? `filtered_${targetList.length}`
+        : `all_${targetList.length}`;
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `hk_stock_radar_${suffix}_${stamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(err);
+      alert("匯出 CSV 失敗：" + err.message);
+    } finally {
+      if (btn) btn.textContent = oldText || "📥 匯出 CSV";
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initCsvExportButton);
+  } else {
+    initCsvExportButton();
+  }
+})();
+</script>
 </body>
 </html>
