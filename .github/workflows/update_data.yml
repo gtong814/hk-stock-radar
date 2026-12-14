@@ -28,30 +28,46 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install --upgrade yfinance pandas requests beautifulsoup4
+        run: pip install --upgrade yfinance pandas akshare openpyxl requests beautifulsoup4
+
+      - name: Prepare data folder for Sniper
+        run: |
+          mkdir -p data
+          if [ -f signals.json ]; then
+            cp signals.json data/signals.json
+          fi
 
       - name: Fetch HKEX data
         run: python fetch_data.py
 
-      - name: Sync and push data.json
+      - name: Scan GGT signals
+        run: |
+          python update_signals.py
+          if [ -f data/signals.json ]; then
+            cp data/signals.json signals.json
+          fi
+
+      - name: Sync and push data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           cp data.json /tmp/data.json
+          cp signals.json /tmp/signals.json
 
           for i in 1 2 3; do
             git fetch origin main
             git reset --hard origin/main
             cp /tmp/data.json data.json
-            git add data.json
+            cp /tmp/signals.json signals.json
+            git add data.json signals.json
 
             if git diff --staged --quiet; then
               echo "No changes to commit."
               exit 0
             fi
 
-            git commit -m "chore: update HKEX data.json"
+            git commit -m "chore: update HKEX data.json and signals.json"
 
             if git push origin main; then
               echo "Push succeeded."
